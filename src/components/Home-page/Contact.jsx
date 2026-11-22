@@ -251,11 +251,11 @@ const StatusMessage = styled.div`
 `;
 
 const QUICK_LINKS = [
-  {
-    href: "tel:+966581019574",
-    icon: FaPhone,
-    label: "+966 581 019 574",
-  },
+  // {
+  //   href: "tel:+966581019574",
+  //   icon: FaPhone,
+  //   label: "+966 581 019 574",
+  // },
   {
     href: `mailto:${RECIPIENT_EMAIL}`,
     icon: FaEnvelope,

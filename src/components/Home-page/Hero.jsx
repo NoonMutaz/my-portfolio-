@@ -262,9 +262,9 @@ export default function Hero() {
 
             <motion.div variants={itemVariants}>
               <SocialRow>
-                <SocialLink href="tel:+966581019574" whileHover={{ y: -2 }}>
-                  <FaPhone /> Phone
-                </SocialLink>
+                {/* <SocialLink href="tel:+966581019574" whileHover={{ y: -2 }}>
+                  <FaPhone /> 
+                </SocialLink> */}
                 <SocialLink href="mailto:noonalmutaz002@gmail.com" whileHover={{ y: -2 }}>
                   <FaEnvelope /> Email
                 </SocialLink>
