@@ -27,6 +27,7 @@ const App = () => (
     <ContentLayer>
       <Routes>
         <Route path="/" element={<Home />} />
+        <Route path="/ar" element={<Home />} />
         <Route path="*" element={<NotFound />} />
       </Routes>
     </ContentLayer>

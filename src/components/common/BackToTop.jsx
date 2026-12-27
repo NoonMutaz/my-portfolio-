@@ -3,11 +3,12 @@ import styled from "styled-components";
 import { motion, AnimatePresence } from "framer-motion";
 import { FaArrowUp } from "react-icons/fa";
 import { colors } from "../../data/Colors-data";
+import { t } from "../../i18n";
 
 const Button = styled(motion.button)`
   position: fixed;
   bottom: 2rem;
-  right: 2rem;
+  inset-inline-end: 2rem;
   z-index: 1000;
   width: 44px;
   height: 44px;
@@ -31,15 +32,21 @@ const Button = styled(motion.button)`
 
   @media (max-width: 576px) {
     bottom: 1.25rem;
-    right: 1.25rem;
+    inset-inline-end: 1.25rem;
   }
 `;
 
 export default function BackToTop() {
   const [visible, setVisible] = useState(false);
+  const [lift, setLift] = useState(0);
 
   useEffect(() => {
-    const onScroll = () => setVisible(window.scrollY > 500);
+    const onScroll = () => {
+      setVisible(window.scrollY > 500);
+      // Ride above the footer so its links are never covered
+      const footer = document.querySelector("footer");
+      setLift(footer ? Math.max(0, window.innerHeight - footer.getBoundingClientRect().top) : 0);
+    };
     window.addEventListener("scroll", onScroll, { passive: true });
     return () => window.removeEventListener("scroll", onScroll);
   }, []);
@@ -48,13 +55,14 @@ export default function BackToTop() {
     <AnimatePresence>
       {visible && (
         <Button
+          style={{ marginBottom: lift }}
           initial={{ opacity: 0, y: 16 }}
           animate={{ opacity: 1, y: 0 }}
           exit={{ opacity: 0, y: 16 }}
           whileHover={{ scale: 1.05 }}
           whileTap={{ scale: 0.95 }}
           onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
-          aria-label="Back to top"
+          aria-label={t("Back to top", "العودة للأعلى")}
         >
           <FaArrowUp />
         </Button>

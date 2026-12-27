@@ -1,243 +1,295 @@
-'use client';
-
+import { useRef, useState } from "react";
 import styled from "styled-components";
-import { Row, Col } from "react-bootstrap";
-import { motion } from "framer-motion";
+import { motion, useReducedMotion } from "framer-motion";
+import { FaExternalLinkAlt, FaGithub } from "react-icons/fa";
 import { colors, fonts } from "../../data/Colors-data";
 import { projects } from "../../data/Projects-data";
-import { useState } from "react";
+import { t } from "../../i18n";
 
-const ProjectCard = styled(motion.article)`
-  border-radius: 8px;
-  overflow: hidden;
-  border: 1px solid ${colors.border};
-  background: ${colors.surface};
-  backdrop-filter: blur(8px);
-  transition: border-color 0.3s ease, transform 0.3s ease;
-  height: 100%;
-  display: flex;
-  flex-direction: column;
+const Console = styled.div`
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 290px;
+  grid-template-areas:
+    "screen missions"
+    "info info";
+  gap: 1.25rem;
+  padding: clamp(0.9rem, 2vw, 1.5rem);
+  border-radius: 34px 34px 22px 22px;
+  border: 1px solid rgba(125, 211, 252, 0.22);
+  background: linear-gradient(170deg, #16294a 0%, #0a1730 38%, #050d1f 100%);
+  box-shadow:
+    0 30px 70px rgba(0, 0, 0, 0.6),
+    0 0 60px rgba(14, 165, 233, 0.1),
+    inset 0 1px 0 rgba(255, 255, 255, 0.16),
+    inset 0 -14px 30px rgba(0, 0, 0, 0.45);
 
-  &:hover {
-    transform: translateY(-6px);
-    border-color: ${colors.borderHover};
-
-    .media-wrapper img,
-    .media-wrapper video {
-      transform: scale(1.04);
-    }
+  @media (max-width: 992px) {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: "screen" "missions" "info";
+    border-radius: 26px 26px 18px 18px;
   }
 `;
 
-const MediaWrapper = styled.div`
-  width: 100%;
-  height: 240px;
-  overflow: hidden;
-  background: linear-gradient(135deg, #111 0%, #1a1a1a 100%);
+const Screen = styled.div`
+  grid-area: screen;
   position: relative;
+  aspect-ratio: 2.1;
+  overflow: hidden;
+  border-radius: 40px 40px 26px 26px / 30px 30px 20px 20px;
+  border: 6px solid #0b1a35;
+  background: #010510;
+  box-shadow:
+    0 0 0 1px rgba(125, 211, 252, 0.3),
+    0 0 34px rgba(56, 189, 248, 0.22);
+
+  /* Glass: a soft reflection and faint scan lines */
+  &::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background:
+      linear-gradient(118deg, rgba(255, 255, 255, 0.09) 0 16%, transparent 32%),
+      repeating-linear-gradient(to bottom, rgba(1, 5, 16, 0.13) 0 1px, transparent 1px 4px);
+    box-shadow: inset 0 0 50px rgba(1, 5, 16, 0.55);
+  }
+
+  @media (max-width: 576px) {
+    border-width: 4px;
+    border-radius: 24px 24px 16px 16px;
+  }
+`;
+
+const Feed = styled(motion.div)`
+  position: absolute;
+  inset: 0;
 
   img,
   video {
+    display: block;
     width: 100%;
     height: 100%;
-    object-fit: cover;
-    display: block;
-    transition: transform 0.4s ease;
-  }
-
-  video {
-    background: #000;
+    object-fit: ${({ $fit }) => $fit};
   }
 `;
 
-const ProjectContent = styled.div`
-  padding: 1.8rem;
-  text-align: left;
+const Missions = styled.div`
+  grid-area: missions;
   display: flex;
   flex-direction: column;
-  flex: 1;
+  gap: 0.7rem;
 
-  h4 {
+  @media (max-width: 992px) {
+    flex-direction: row;
+    overflow-x: auto;
+    scroll-snap-type: x proximity;
+    padding: 2px 2px 0.5rem;
+  }
+`;
+
+const MissionButton = styled.button`
+  position: relative;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 0.2rem;
+  padding-block: 0.75rem;
+  padding-inline: 1.9rem 1rem;
+  text-align: start;
+  border-radius: 10px;
+  border: 1px solid ${({ $active }) => ($active ? colors.borderHover : colors.border)};
+  background: ${({ $active }) =>
+    $active ? "linear-gradient(100deg, rgba(14, 165, 233, 0.32), rgba(14, 165, 233, 0.08))" : "rgba(1, 5, 16, 0.45)"};
+  color: ${({ $active }) => ($active ? colors.white : "#a9c0d6")};
+  transition: background 0.25s ease, border-color 0.25s ease, color 0.25s ease;
+
+  /* Status lamp */
+  &::before {
+    content: "";
+    position: absolute;
+    inset-inline-start: 0.85rem;
+    top: 50%;
+    width: 7px;
+    height: 7px;
+    margin-top: -3.5px;
+    border-radius: 50%;
+    background: ${({ $active }) => ($active ? "#4ade80" : "#33475f")};
+    box-shadow: ${({ $active }) => ($active ? "0 0 10px #4ade80" : "none")};
+  }
+
+  &:hover {
+    border-color: ${colors.borderHover};
     color: ${colors.white};
+  }
+
+  @media (max-width: 992px) {
+    flex: 0 0 auto;
+    min-width: 190px;
+    scroll-snap-align: start;
+  }
+`;
+
+const MissionCode = styled.span`
+  font-family: ${fonts.mono};
+  font-size: 0.68rem;
+  letter-spacing: 0.14em;
+  color: ${colors.accentLight};
+`;
+
+const MissionName = styled.span`
+  font-family: ${fonts.display};
+  font-size: 1rem;
+  font-weight: 600;
+  line-height: 1.25;
+`;
+
+const Info = styled(motion.div)`
+  grid-area: info;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 1rem 2.5rem;
+  align-items: center;
+  min-height: 172px;
+  padding: 0.5rem 0.75rem 0.4rem;
+
+  h3 {
+    margin: 0 0 0.45rem;
     font-family: ${fonts.display};
-    margin-bottom: 0.6rem;
-    font-size: 1.05rem;
-    font-weight: 600;
+    font-size: clamp(1.3rem, 2.6vw, 1.7rem);
+    font-weight: 700;
     letter-spacing: -0.02em;
+    color: ${colors.white};
   }
 
   p {
-    color: ${colors.muted};
-    font-size: 0.95rem;
-    line-height: 1.7;
-    margin-bottom: 0;
-    
-    display: -webkit-box;
-    -webkit-line-clamp: ${({ isExpanded }) =>
-      isExpanded ? "unset" : "3"};
-    -webkit-box-orient: vertical;
-    overflow: hidden;
-    transition: all 0.3s ease;
+    margin: 0;
+    max-width: 68ch;
+    color: #b6cbdd;
+    line-height: 1.65;
+  }
+
+  @media (max-width: 768px) {
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: start;
   }
 `;
 
-const ProjectActions = styled.div`
+const TechList = styled.ul`
   display: flex;
-  gap: 0.8rem;
-  margin-top: auto;
-  padding-top: 1.4rem;
-  align-items: center;
   flex-wrap: wrap;
-  border-top: 1px solid ${colors.border};
-`;
+  gap: 0.45rem;
+  margin: 0.9rem 0 0;
+  padding: 0;
+  list-style: none;
 
-const LinkButton = styled(motion.button)`
-  background: linear-gradient(135deg, #0ea5e9, #38bdf8);
-  border: none;
-  color: #021018;
-  font-size: 0.82rem;
-  font-weight: 700;
-  padding: 0.55rem 1.1rem;
-  border-radius: 6px;
-  cursor: pointer;
-  transition: transform 0.2s ease, box-shadow 0.2s ease;
-  letter-spacing: 0.02em;
-
-  &:hover {
-    transform: translateY(-1px);
-    box-shadow: 0 4px 16px rgba(56, 189, 248, 0.35);
-  }
-`;
-
-const ExpandButton = styled(motion.button)`
-  background: transparent;
-  border: 1px solid ${colors.border};
-  color: ${colors.accentLight};
-  font-size: 0.82rem;
-  font-weight: 600;
-  border-radius: 6px;
-  padding: 0.5rem 1rem;
-  cursor: pointer;
-  transition: all 0.2s ease;
-
-  &:hover {
+  li {
+    padding: 0.22rem 0.65rem;
+    border-radius: 5px;
+    border: 1px solid ${colors.border};
     background: ${colors.accentSoft};
-    border-color: ${colors.borderHover};
+    color: ${colors.accentLight};
+    font-family: ${fonts.mono};
+    font-size: 0.74rem;
   }
 `;
 
-const isVideo = (src) => {
-  return (
-    src?.endsWith(".mp4") ||
-    src?.endsWith(".webm") ||
-    src?.endsWith(".ogg")
-  );
-};
+const LaunchLink = styled.a`
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.8rem 1.6rem;
+  border-radius: 8px;
+  background: linear-gradient(135deg, #0ea5e9, #38bdf8);
+  color: #021018;
+  font-weight: 700;
+  text-decoration: none;
+  white-space: nowrap;
+  box-shadow: 0 4px 24px rgba(14, 165, 233, 0.35);
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
 
-const containerVariants = {
-  hidden: { opacity: 0 },
-  visible: {
-    opacity: 1,
-    transition: {
-      staggerChildren: 0.12,
-      delayChildren: 0.1,
-    },
-  },
-};
+  &:hover {
+    color: #021018;
+    transform: translateY(-2px);
+    box-shadow: 0 8px 30px rgba(56, 189, 248, 0.45);
+  }
+`;
 
-const itemVariants = {
-  hidden: { opacity: 0, y: 30 },
-  visible: {
-    opacity: 1,
-    y: 0,
-    transition: {
-      duration: 0.6,
-      ease: [0.34, 1.56, 0.64, 1],
-    },
-  },
-};
+const isVideo = (src) => /\.(mp4|webm|ogg)$/.test(src ?? "");
+const missionCode = (index) => `${t("MISSION", "مهمة")} ${String(index + 1).padStart(2, "0")}`;
 
 export default function Projects() {
-  const [expanded, setExpanded] = useState(null);
+  const [selected, setSelected] = useState(0);
+  const preloaded = useRef(false);
+  const reducedMotion = useReducedMotion();
+  const project = projects[selected];
+  const isRepo = project.link.includes("github.com");
 
-  const toggleExpand = (id) => {
-    setExpanded(expanded === id ? null : id);
+  // Fetch the other screenshots once the visitor shows interest, so switching is instant
+  const preload = () => {
+    if (preloaded.current) return;
+    preloaded.current = true;
+    projects.filter(({ image }) => !isVideo(image)).forEach(({ image }) => {
+      new Image().src = image;
+    });
   };
 
   return (
-    <motion.div
-      variants={containerVariants}
-      initial="hidden"
-      whileInView="visible"
-      viewport={{ once: true, amount: 0.1 }}
-    >
-      <Row className="g-3">
-        {projects.map((project, idx) => {
-          const isExpanded = expanded === project.id;
+    <Console onPointerEnter={preload} onFocus={preload}>
+      <Screen id="mission-screen">
+        <Feed
+          key={project.id}
+          $fit={project.fit ?? "cover"}
+          initial={{ clipPath: "inset(49% 0% 49% 0%)", filter: "brightness(2.6)" }}
+          animate={{ clipPath: "inset(0% 0% 0% 0%)", filter: "brightness(1)" }}
+          transition={{ duration: reducedMotion ? 0 : 0.5, ease: [0.2, 0.8, 0.2, 1] }}
+        >
+          {isVideo(project.image) ? (
+            <video src={project.image} aria-label={project.alt} autoPlay={!reducedMotion} muted loop playsInline controls />
+          ) : (
+            <img src={project.image} alt={project.alt} loading="lazy" decoding="async" />
+          )}
+        </Feed>
+      </Screen>
 
-          return (
-            <Col 
-              md={4} 
-              key={project.id}
-              as={motion.div}
-              variants={itemVariants}
-            >
-              <ProjectCard whileHover={{ scale: 1.02 }}>
-                {/* Media */}
-                <MediaWrapper className="media-wrapper">
-                  {isVideo(project.image) ? (
-                    <video
-                      src={project.image}
-                      autoPlay
-                      muted
-                      loop
-                      playsInline
-                      controls
-                    />
-                  ) : (
-                    <img
-                      src={project.image}
-                      alt={project.alt}
-                      loading="lazy"
-                    />
-                  )}
-                </MediaWrapper>
+      <Missions role="group" aria-label={t("Choose a project", "اختر مشروعًا")}>
+        {projects.map(({ id, title }, index) => (
+          <MissionButton
+            key={id}
+            type="button"
+            $active={index === selected}
+            aria-pressed={index === selected}
+            aria-controls="mission-screen mission-info"
+            onClick={() => setSelected(index)}
+          >
+            <MissionCode>{missionCode(index)}</MissionCode>
+            <MissionName>{title}</MissionName>
+          </MissionButton>
+        ))}
+      </Missions>
 
-                {/* Content */}
-                <ProjectContent isExpanded={isExpanded}>
-                  <h4>{project.title}</h4>
-                  <p>{project.description}</p>
-
-                  <ProjectActions>
-                    <LinkButton
-                      onClick={() =>
-                        window.open(
-                          project.link,
-                          "_blank",
-                          "noopener,noreferrer"
-                        )
-                      }
-                      aria-label={`Open ${project.title}`}
-                      whileHover={{ scale: 1.08 }}
-                      whileTap={{ scale: 0.95 }}
-                    >
-                      Live Demo
-                    </LinkButton>
-
-                    <ExpandButton
-                      onClick={() => toggleExpand(project.id)}
-                      whileHover={{ scale: 1.08 }}
-                      whileTap={{ scale: 0.95 }}
-                    >
-                      {isExpanded ? "Show less" : "Read more"}
-                    </ExpandButton>
-                  </ProjectActions>
-                </ProjectContent>
-              </ProjectCard>
-            </Col>
-          );
-        })}
-      </Row>
-    </motion.div>
+      <Info
+        id="mission-info"
+        key={project.id}
+        initial={{ opacity: 0 }}
+        animate={{ opacity: 1 }}
+        transition={{ duration: 0.45, delay: 0.1 }}
+      >
+        <div>
+          <h3>{project.title}</h3>
+          <p>{project.description}</p>
+          <TechList aria-label={t("Built with", "التقنيات المستخدمة")}>
+            {project.tech.map((name) => (
+              <li key={name}>{name}</li>
+            ))}
+          </TechList>
+        </div>
+        <LaunchLink href={project.link} target="_blank" rel="noopener noreferrer">
+          {isRepo ? <FaGithub /> : <FaExternalLinkAlt size={13} />}
+          {isRepo ? t("View Code", "عرض الكود") : t("Live Demo", "تجربة الموقع")}
+        </LaunchLink>
+      </Info>
+    </Console>
   );
 }

@@ -3,6 +3,10 @@ import { BrowserRouter } from 'react-router-dom';
 import { createRoot } from 'react-dom/client';
 import App from './App.jsx';
 import 'bootstrap/dist/css/bootstrap.min.css';
+import { isArabic } from './i18n';
+
+document.documentElement.lang = isArabic ? 'ar' : 'en';
+document.documentElement.dir = isArabic ? 'rtl' : 'ltr';
 
 // Force background color as ultimate fallback
 if (typeof window !== 'undefined') {

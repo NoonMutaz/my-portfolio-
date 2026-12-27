@@ -1,17 +1,25 @@
+import { useCallback, useRef, useState } from "react";
 import styled from "styled-components";
 import { Container } from "react-bootstrap";
 import { motion } from "framer-motion";
-import { FaPhone, FaEnvelope, FaLinkedin, FaGithub, FaArrowRight } from "react-icons/fa";
+import { FaPhone, FaEnvelope, FaLinkedin, FaGithub, FaArrowLeft, FaArrowRight } from "react-icons/fa";
 import { colors, fonts, gradients, ease } from "../../data/Colors-data";
+import StarText from "../common/StarText";
+import HeroScene from "./HeroScene";
+import CuriousUfo from "./CuriousUfo";
+import Intro from "./Intro";
+import { shouldPlayIntro } from "../../hooks/shouldPlayIntro";
+import { t } from "../../i18n";
 
 const HeroSection = styled.section`
-  min-height: calc(100vh - 88px);
+  min-height: calc(100vh - 30px);
   display: flex;
   align-items: center;
   padding: clamp(2rem, 5vw, 4rem) 0;
   position: relative;
   scroll-margin-top: 88px;
-  overflow: hidden;
+  /* The orbits may reach past the sides, and the glow past the bottom */
+  overflow-x: clip;
 `;
 
 const Grid = styled.div`
@@ -33,12 +41,11 @@ const Eyebrow = styled.div`
   align-items: center;
   gap: 0.6rem;
   font-family: ${fonts.mono};
-  font-size: 0.72rem;
+  font-size: ${t("0.72rem", "0.88rem")};
   letter-spacing: 0.14em;
   text-transform: uppercase;
   color: ${colors.accentLight};
   margin-bottom: 1.5rem;
-  margin-top: 3.5rem; 
 `;
 
 const StatusDot = styled.span`
@@ -59,18 +66,40 @@ const HeroTitle = styled.h1`
   font-family: ${fonts.display};
   font-size: clamp(2.8rem, 7vw, 4.8rem);
   font-weight: 800;
-  line-height: 1.02;
+  line-height: ${t(1.02, 1.3)};
   letter-spacing: -0.04em;
   margin: 0 0 1rem;
-  background: ${gradients.text};
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
-  background-clip: text;
+
+  /* Gives the letters an edge and lifts them off the background */
+  filter: drop-shadow(0 1px 0 #1b6fb0) drop-shadow(0 2px 0 #0d4377) drop-shadow(0 14px 18px rgba(0, 0, 0, 0.65));
+
+  [data-letters] {
+    display: block;
+    width: fit-content;
+    padding-inline-end: 0.06em;
+    background: ${gradients.text};
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+`;
+
+/* Each line of the name rises out of an invisible edge */
+const NameLine = styled.span`
+  display: block;
+  overflow: clip;
+  overflow-clip-margin: 0.12em;
+
+  > span {
+    display: block;
+  }
 `;
 
 const HeroLine = styled.p`
   font-size: clamp(1rem, 2vw, 1.2rem);
-  color: ${colors.muted};
+  /* Bright enough to read on its own; the stars only add sparkle */
+  color: #a9c0dc;
+  text-shadow: 0 0 12px rgba(125, 190, 255, 0.35);
   line-height: 1.7;
   max-width: 520px;
   margin: 0 0 2rem;
@@ -135,73 +164,23 @@ const SocialLink = styled(motion.a)`
   }
 `;
 
-const Visual = styled(motion.div)`
-  position: relative;
+const Visual = styled.div`
   display: flex;
   align-items: center;
   justify-content: center;
-  min-height: 320px;
 
   @media (max-width: 992px) {
-    min-height: 260px;
+    order: -1;
+    padding: 4rem 0 0.25rem;
   }
 `;
 
-const OrbitRing = styled.div`
-  position: absolute;
-  border-radius: 50%;
-  border: 1px solid rgba(56, 189, 248, 0.15);
-
-  &.outer {
-    width: min(380px, 80vw);
-    height: min(380px, 80vw);
-    animation: spin 40s linear infinite;
-  }
-
-  &.mid {
-    width: min(280px, 62vw);
-    height: min(280px, 62vw);
-    border-color: rgba(125, 211, 252, 0.2);
-    animation: spin 28s linear infinite reverse;
-  }
-
-  &.inner {
-    width: min(180px, 42vw);
-    height: min(180px, 42vw);
-    border-color: rgba(96, 165, 250, 0.25);
-    background: radial-gradient(circle, rgba(14, 116, 200, 0.12), transparent 70%);
-    animation: spin 18s linear infinite;
-  }
-
-  @keyframes spin {
-    from { transform: rotate(0deg); }
-    to { transform: rotate(360deg); }
-  }
-`;
-
-const Core = styled.div`
-  position: relative;
-  z-index: 2;
-  width: 88px;
-  height: 88px;
-  border-radius: 50%;
-  background: radial-gradient(circle at 35% 35%, #7dd3fc, #0ea5e9 55%, #0369a1);
-  box-shadow:
-    0 0 40px rgba(56, 189, 248, 0.5),
-    0 0 80px rgba(14, 165, 233, 0.2);
-`;
-
-const OrbitDot = styled.span`
-  position: absolute;
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: ${colors.accentLight};
-  box-shadow: 0 0 12px ${colors.neon};
-  top: 8%;
-  left: 50%;
-  transform: translateX(-50%);
-`;
+const NAME = t(["Noon", "Almutaz"], ["نون", "المعتز"]);
+const BIO = t(
+  "Building precise, performant web experiences — from interface craft to full-stack delivery across React, Next.js, and .NET.",
+  "أبني تجارب ويب دقيقة وسريعة، من تصميم الواجهات إلى تطوير الأنظمة كاملة باستخدام React و\u200E.NET وNext.js."
+);
+const ForwardIcon = t(FaArrowRight, FaArrowLeft);
 
 const containerVariants = {
   hidden: { opacity: 0 },
@@ -216,35 +195,58 @@ const itemVariants = {
   visible: { opacity: 1, y: 0, transition: { duration: 0.7, ease } },
 };
 
+const nameVariants = {
+  hidden: { y: "115%" },
+  visible: { y: 0, transition: { duration: 0.9, ease: [0.16, 0.84, 0.3, 1] } },
+};
+
+// After the intro the name is already there, written in stars, so it only fades in
+const writtenVariants = {
+  hidden: { opacity: 0 },
+  visible: { opacity: 1, transition: { duration: 0.55 } },
+};
+
 export default function Hero() {
+  const titleRef = useRef(null);
+  const [playIntro] = useState(shouldPlayIntro);
+  const [introOnScreen, setIntroOnScreen] = useState(playIntro);
+  const [started, setStarted] = useState(!playIntro);
+  const start = useCallback(() => setStarted(true), []);
+  const endIntro = useCallback(() => setIntroOnScreen(false), []);
+  const sectionRef = useRef(null);
+  const planetRef = useRef(null);
+  const textRef = useRef(null);
+
   return (
-    <HeroSection id="home">
+    <HeroSection id="home" ref={sectionRef}>
       <Container>
         <Grid>
           <Content
+            ref={textRef}
             variants={containerVariants}
             initial="hidden"
-            animate="visible"
+            animate={started ? "visible" : "hidden"}
           >
             <motion.div variants={itemVariants}>
               <Eyebrow>
                 <StatusDot />
-                Software Engineer · Open to opportunities
+                {t("Software Engineer · Open to opportunities", "هندسة برمجيات · أرحّب بالفرص الجديدة")}
               </Eyebrow>
             </motion.div>
 
-            <motion.div variants={itemVariants}>
-              <HeroTitle>
-                Noon
-                <br />
-                Almutaz
-              </HeroTitle>
-            </motion.div>
+            <HeroTitle ref={titleRef}>
+              {NAME.map((name) => (
+                <NameLine key={name}>
+                  <motion.span variants={playIntro ? writtenVariants : nameVariants}><span data-letters>{name}</span>{" "}</motion.span>
+                </NameLine>
+              ))}
+            </HeroTitle>
 
             <motion.div variants={itemVariants}>
               <HeroLine>
-                Building precise, performant web experiences — from interface
-                craft to full-stack delivery across React, Next.js, and .NET.
+                <StarText gap={1.9} size={0.42} glints={6}>
+                  {BIO}
+                </StarText>
               </HeroLine>
             </motion.div>
 
@@ -255,7 +257,7 @@ export default function Hero() {
                   whileHover={{ scale: 1.03, y: -2 }}
                   whileTap={{ scale: 0.98 }}
                 >
-                  View Projects <FaArrowRight size={12} />
+                  {t("View Projects", "شاهد مشاريعي")} <ForwardIcon size={12} />
                 </PrimaryBtn>
               </Actions>
             </motion.div>
@@ -266,7 +268,7 @@ export default function Hero() {
                   <FaPhone /> 
                 </SocialLink> */}
                 <SocialLink href="mailto:noonalmutaz002@gmail.com" whileHover={{ y: -2 }}>
-                  <FaEnvelope /> Email
+                  <FaEnvelope /> {t("Email", "البريد")}
                 </SocialLink>
                 <SocialLink
                   href="https://www.linkedin.com/in/noon-almutaz-059a61267"
@@ -288,21 +290,13 @@ export default function Hero() {
             </motion.div>
           </Content>
 
-          <Visual
-            initial={{ opacity: 0, scale: 0.9 }}
-            animate={{ opacity: 1, scale: 1 }}
-            transition={{ duration: 1, ease, delay: 0.3 }}
-            aria-hidden="true"
-          >
-            <OrbitRing className="outer">
-              <OrbitDot />
-            </OrbitRing>
-            <OrbitRing className="mid" />
-            <OrbitRing className="inner" />
-            <Core />
+          <Visual>
+            <HeroScene stageRef={planetRef} started={started} />
           </Visual>
         </Grid>
       </Container>
+      {started && <CuriousUfo sectionRef={sectionRef} planetRef={planetRef} textRef={textRef} />}
+      {introOnScreen && <Intro titleRef={titleRef} onReveal={start} onEnd={endIntro} />}
     </HeroSection>
   );
 }

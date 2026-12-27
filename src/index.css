@@ -1,4 +1,4 @@
-@import url("https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700&family=Exo+2:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap");
+@import url("https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700&family=Exo+2:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&family=Alexandria:wght@500;600;700;800&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap");
 @import "tailwindcss";
 @plugin "daisyui";
 @tailwind utilities;
@@ -39,6 +39,20 @@ body {
   color: #e8f4ff;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+}
+
+/* Arabic letters are joined, so any spacing between them breaks words apart */
+html[lang="ar"] * {
+  letter-spacing: 0 !important;
+}
+
+/* Room for the dots and tails below the line */
+html[lang="ar"] h2 {
+  line-height: 1.5;
+}
+
+html[lang="ar"] body {
+  font-family: "IBM Plex Sans Arabic", "DM Sans", sans-serif;
 }
 
 button {

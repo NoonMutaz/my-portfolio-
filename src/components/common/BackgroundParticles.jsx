@@ -13,83 +13,85 @@ export default function UltimateCyberSpaceBackground() {
     let animationId;
     let stars = [];
     let nebulae = [];
-    let fireRocks = [];
     let shootingStars = []; // نظام الشهب الجديد
+    let width = 0;
+    let height = 0;
+    let camera = 0;
     let mouse = { x: 0, y: 0, targetX: 0, targetY: 0 };
 
     const prefersReducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-    // درجات ألوان أقرب للفضاء الحقيقي (أبيض + أزرق بارد + دافئ خفيف)
-    const getStarColor = (opacity = 1) => {
-      const palette = [
-        [255, 255, 255],
-        [236, 244, 255],
-        [209, 227, 255],
-        [186, 212, 255],
-        [255, 233, 201],
-      ];
-      const [r, g, b] = palette[Math.floor(Math.random() * palette.length)];
-      return `rgba(${r}, ${g}, ${b}, ${opacity})`;
+    // ألوان النجوم: أبيض + أزرق بارد + دافئ خفيف
+    const palette = [
+      "255, 255, 255",
+      "236, 244, 255",
+      "209, 227, 255",
+      "186, 212, 255",
+      "255, 233, 201",
+    ];
+
+    // نرسم توهج كل لون مرة واحدة ثم نعيد استخدامه بدل حساب تدرّج لكل نجمة في كل إطار
+    const glowSprites = palette.map((rgb) => {
+      const sprite = document.createElement("canvas");
+      sprite.width = sprite.height = 64;
+      const sctx = sprite.getContext("2d");
+      const grad = sctx.createRadialGradient(32, 32, 0, 32, 32, 32);
+      grad.addColorStop(0, `rgba(${rgb}, 1)`);
+      grad.addColorStop(0.2, `rgba(${rgb}, 0.35)`);
+      grad.addColorStop(1, `rgba(${rgb}, 0)`);
+      sctx.fillStyle = grad;
+      sctx.fillRect(0, 0, 64, 64);
+      return sprite;
+    });
+
+    // المواقع نِسَب من الشاشة (0-1) حتى لا تقفز النجوم عند تغيّر المقاس
+    const BRIGHT_COUNT = 5;
+    const createStar = (bright) => ({
+      nx: Math.random(),
+      ny: Math.random(),
+      r: bright ? 1.3 + Math.random() * 0.7 : 0.35 + Math.random() ** 3 * 0.75,
+      alpha: bright ? 0.8 + Math.random() * 0.2 : 0.25 + Math.random() * 0.5,
+      depth: bright ? 0.7 + Math.random() * 0.3 : 0.1 + Math.random() * 0.4,
+      tint: Math.floor(Math.random() * palette.length),
+      // دورة وميض هادئة بين 4 و10 ثوانٍ
+      twinkleSpeed: (Math.PI * 2) / (4000 + Math.random() * 6000),
+      phase: Math.random() * Math.PI * 2,
+      bright,
+    });
+    const brightStars = Array.from({ length: BRIGHT_COUNT }, () => createStar(true));
+    const smallStars = Array.from({ length: 700 }, () => createStar(false));
+
+    // 0 = وسط منطقة النص في الواجهة، 1 = خارجها
+    const outsideText = (nx, ny) => {
+      const mobile = width < 992;
+      const dx = (nx - (mobile ? 0.45 : 0.27)) / (mobile ? 0.65 : 0.27);
+      const dy = (ny - (mobile ? 0.3 : 0.48)) / (mobile ? 0.28 : 0.34);
+      return Math.min(1, dx * dx + dy * dy);
     };
 
     const setSize = () => {
-      canvas.width = window.innerWidth;
-      canvas.height = window.innerHeight;
+      width = window.innerWidth;
+      height = window.innerHeight;
+      // دقة شاشات Retina (بحد أقصى 2 حفاظًا على الأداء)
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = Math.round(width * dpr);
+      canvas.height = Math.round(height * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-      const centerX = canvas.width * 0.5;
-      const centerY = canvas.height * 0.5;
+      const centerX = width * 0.5;
+      const centerY = height * 0.5;
 
-      // 1. 🌌 توزيع نجوم أكثف وأقرب لسماء الفضاء الحقيقية
-      const starCount = prefersReducedMotion ? 260 : 1100;
-      stars = Array.from({ length: starCount }, () => {
-        const layerPick = Math.random();
-        let radius;
-        let baseAlpha;
-        let depth;
-        let glow;
-        let twinkleSpeed;
-        let sparkleChance;
-
-        if (layerPick < 0.8) {
-          radius = Math.random() * 0.85 + 0.2; // نجوم بعيدة خافتة
-          baseAlpha = 0.25 + Math.random() * 0.36;
-          depth = 0.1 + Math.random() * 0.22;
-          glow = radius * (0.45 + Math.random() * 0.45);
-          twinkleSpeed = Math.random() * 0.007 + 0.002;
-          sparkleChance = 0.03;
-        } else if (layerPick < 0.96) {
-          radius = Math.random() * 1.4 + 0.9;
-          baseAlpha = 0.5 + Math.random() * 0.3;
-          depth = 0.35 + Math.random() * 0.34;
-          glow = radius * (0.9 + Math.random() * 1.0);
-          twinkleSpeed = Math.random() * 0.01 + 0.0035;
-          sparkleChance = 0.14;
-        } else {
-          radius = Math.random() * 2.1 + 2.1; // نجوم قريبة وساطعة جداً
-          baseAlpha = 0.7 + Math.random() * 0.24;
-          depth = 0.72 + Math.random() * 0.28;
-          glow = radius * (1.7 + Math.random() * 1.6);
-          twinkleSpeed = Math.random() * 0.014 + 0.005;
-          sparkleChance = 0.58;
-        }
-
-        return {
-          x: Math.random() * canvas.width,
-          y: Math.random() * canvas.height,
-          driftX: (Math.random() - 0.5) * 0.02,
-          driftY: (Math.random() - 0.5) * 0.02,
-          r: radius,
-          color: getStarColor(baseAlpha),
-          baseAlpha,
-          depth,
-          glow,
-          isSparkleShape: Math.random() < sparkleChance,
-          twinkleSpeed,
-          phase: Math.random() * Math.PI * 2,
-        };
+      // 1. 🌌 نجوم صغيرة حسب مساحة الشاشة + عدد قليل من النجوم اللامعة بعيدًا عن النص
+      const smallCount = Math.min(smallStars.length, Math.round((width * height) / 2600));
+      stars = [
+        ...smallStars.slice(0, smallCount),
+        ...brightStars.filter((s) => outsideText(s.nx, s.ny) === 1),
+      ];
+      stars.forEach((s) => {
+        s.dim = 0.4 + 0.6 * outsideText(s.nx, s.ny);
       });
 
-      // 2. سحب السديم (Nebula Clouds) لتعطي عمقاً أخضر نيون خلف النجوم
+      // 2. سحب السديم (Nebula Clouds) لتعطي عمقاً أزرق خلف النجوم
       const nebulaColors = [
         "rgba(56, 189, 248",
         "rgba(96, 165, 250",
@@ -98,7 +100,7 @@ export default function UltimateCyberSpaceBackground() {
       nebulae = Array.from({ length: 4 }, (_, i) => ({
         x: centerX + (Math.random() - 0.5) * 200,
         y: centerY + (Math.random() - 0.5) * 200,
-        radius: Math.random() * (canvas.width * 0.3) + canvas.width * 0.25,
+        radius: Math.random() * (width * 0.3) + width * 0.25,
         color: nebulaColors[i % nebulaColors.length],
         maxOpacity: 0.07,
         angle: Math.random() * Math.PI * 2,
@@ -106,20 +108,6 @@ export default function UltimateCyberSpaceBackground() {
         distance: Math.random() * 120,
       }));
 
-      // 3. الصخور البركانية السيبرانية بأسفل الصفحة
-      const rockCount = 3;
-      const segmentWidth = canvas.width / (rockCount - 1 || 1);
-      fireRocks = Array.from({ length: rockCount }, (_, i) => {
-        const baseSize = Math.random() * 40 + 75;
-        return {
-          x: i * segmentWidth + (Math.random() - 0.5) * 60,
-          y: canvas.height + 15,
-          rX: baseSize * 1.4,
-          rY: baseSize * 0.85,
-          phase: Math.random() * Math.PI * 2,
-          pulseSpeed: Math.random() * 0.002 + 0.001,
-        };
-      });
     };
 
     // ✨ دالة رسم النجمة ذات الـ 4 زوايا الحادة (✨)
@@ -154,8 +142,8 @@ export default function UltimateCyberSpaceBackground() {
       // نقطة انطلاق عشوائية من الأعلى أو اليسار
       const startAtTop = Math.random() > 0.5;
       shootingStars.push({
-        x: startAtTop ? Math.random() * canvas.width : -50,
-        y: startAtTop ? -50 : Math.random() * (canvas.height * 0.5),
+        x: startAtTop ? Math.random() * width : -50,
+        y: startAtTop ? -50 : Math.random() * (height * 0.5),
         length: Math.random() * 80 + 60, // طول خط الشهاب
         speed: Math.random() * 12 + 8,   // سرعة المرور الخاطف
         dx: Math.random() * 4 + 6,       // اتجاه الحركة لليمين
@@ -165,11 +153,49 @@ export default function UltimateCyberSpaceBackground() {
       });
     };
 
-    const drawMoonCrater = (ctx, mx, my, cx, cy, cr) => {
+    // 🌍 أفق كوكب كبير أسفل الواجهة، يختفي تدريجيًا مع النزول في الصفحة
+    const drawHorizon = () => {
+      const fade = 1 - window.scrollY / (height * 0.6);
+      if (fade <= 0) return;
+
+      const R = Math.max(width * 1.15, 900);
+      const rise = width < 992 ? 24 : Math.min(80, height * 0.08);
+      const top = height - rise + mouse.y * 10;
+      const cx = width * 0.5 + mouse.x * 20;
+      const cy = top + R;
+
+      ctx.save();
+      ctx.globalAlpha = Math.min(1, fade);
+
+      // الغلاف الجوي فوق الحافة
+      const air = ctx.createRadialGradient(cx, cy, R, cx, cy, R + 90);
+      air.addColorStop(0, "rgba(56, 189, 248, 0.32)");
+      air.addColorStop(0.25, "rgba(14, 165, 233, 0.12)");
+      air.addColorStop(1, "rgba(14, 165, 233, 0)");
+      ctx.fillStyle = air;
       ctx.beginPath();
-      ctx.arc(mx + cx, my + cy, cr, 0, Math.PI * 2);
-      ctx.fillStyle = "rgba(10, 22, 16, 0.5)";
+      ctx.arc(cx, cy, R + 90, 0, Math.PI * 2);
       ctx.fill();
+
+      // جسم الكوكب
+      const body = ctx.createRadialGradient(cx, cy, R - 80, cx, cy, R);
+      body.addColorStop(0, "#010510");
+      body.addColorStop(0.7, "#04142e");
+      body.addColorStop(1, "#0b3a6b");
+      ctx.fillStyle = body;
+      ctx.beginPath();
+      ctx.arc(cx, cy, R, 0, Math.PI * 2);
+      ctx.fill();
+
+      // الحافة المضيئة، أقوى في الوسط
+      const rim = ctx.createLinearGradient(0, 0, width, 0);
+      rim.addColorStop(0, "rgba(125, 211, 252, 0.05)");
+      rim.addColorStop(0.5, "rgba(186, 230, 253, 0.95)");
+      rim.addColorStop(1, "rgba(125, 211, 252, 0.05)");
+      ctx.strokeStyle = rim;
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+      ctx.restore();
     };
 
     const draw = () => {
@@ -179,11 +205,11 @@ export default function UltimateCyberSpaceBackground() {
 
       // خلفية الفضاء السوداء المطلقة
       ctx.fillStyle = "#000000";
-      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.fillRect(0, 0, width, height);
 
       const time = Date.now();
-      const centerX = canvas.width * 0.5;
-      const centerY = canvas.height * 0.5;
+      const centerX = width * 0.5;
+      const centerY = height * 0.5;
 
       // --- أولاً: رسم سحب السديم الغازية خلف النجوم ---
       ctx.globalCompositeOperation = "screen";
@@ -205,8 +231,8 @@ export default function UltimateCyberSpaceBackground() {
       ctx.globalCompositeOperation = "source-over";
 
       // --- ثانياً: نظام الشهب (الخطوط المارة الخاطفة) ---
-      if (Math.random() < 0.015 && shootingStars.length < 4) {
-        createShootingStar(); // توليد شهاب جديد بنسبة معينة في كل إطار
+      if (Math.random() < 0.0013 && shootingStars.length < 1) {
+        createShootingStar(); // شهاب واحد كل 13 ثانية تقريبًا
       }
 
       shootingStars.forEach((ss, index) => {
@@ -229,125 +255,38 @@ export default function UltimateCyberSpaceBackground() {
         ctx.stroke();
 
         // إخراج الشهاب من المصفوفة إذا خرج تماماً عن حدود الشاشة
-        if (ss.x > canvas.width + ss.length || ss.y > canvas.height + ss.length) {
+        if (ss.x > width + ss.length || ss.y > height + ss.length) {
           shootingStars.splice(index, 1);
         }
       });
 
       // --- ثالثاً: رسم النجوم بطبقات عمق ولمعان طبيعي ---
+      // النجوم تتأخر خلف التمرير حسب بُعدها، كأن الكاميرا تطير بينها
+      camera += ((prefersReducedMotion ? 0 : window.scrollY) - camera) * 0.07;
       stars.forEach((s) => {
-        s.x += s.driftX;
-        s.y += s.driftY;
-        if (s.x < -4) s.x = canvas.width + 4;
-        if (s.x > canvas.width + 4) s.x = -4;
-        if (s.y < -4) s.y = canvas.height + 4;
-        if (s.y > canvas.height + 4) s.y = -4;
+        const rx = s.nx * width + mouse.x * (8 + s.depth * 22);
+        const span = height + 40;
+        const flown = (s.ny * height + 20 - camera * s.depth * 0.22) % span;
+        const ry = (flown < 0 ? flown + span : flown) - 20 + mouse.y * (8 + s.depth * 22);
+        const twinkle = 0.85 + Math.sin(time * s.twinkleSpeed + s.phase) * 0.15;
+        const alpha = s.alpha * twinkle * s.dim;
+        const glow = s.r * (s.bright ? 7 : 2.6);
 
-        const rx = s.x + mouse.x * (8 + s.depth * 22);
-        const ry = s.y + mouse.y * (8 + s.depth * 22);
-        const twinkle = Math.sin(time * s.twinkleSpeed + s.phase) * 0.23 + 0.8;
-        const alpha = Math.max(0.12, Math.min(1, s.baseAlpha * twinkle));
-        const glowAlpha = alpha * 0.34;
+        ctx.globalAlpha = s.bright ? alpha * 0.7 : alpha;
+        ctx.drawImage(glowSprites[s.tint], rx - glow, ry - glow, glow * 2, glow * 2);
 
-        if (s.isSparkleShape) {
-          const sparkleOuter = s.r * (2.1 + s.depth * 0.5) * twinkle;
-          drawSparkleStar(
-            ctx,
-            rx,
-            ry,
-            4,
-            sparkleOuter,
-            s.r * 0.3,
-            `rgba(236, 244, 255, ${Math.min(1, alpha + 0.08)})`
-          );
-
-          // هالة ناعمة حول نجوم ✨ لتشبه التوهج الضوئي الواقعي
-          const sparkleGlow = ctx.createRadialGradient(rx, ry, 0, rx, ry, sparkleOuter * 2);
-          sparkleGlow.addColorStop(0, `rgba(186, 212, 255, ${alpha * 0.32})`);
-          sparkleGlow.addColorStop(1, "rgba(0, 0, 0, 0)");
-          ctx.fillStyle = sparkleGlow;
-          ctx.beginPath();
-          ctx.arc(rx, ry, sparkleOuter * 2, 0, Math.PI * 2);
-          ctx.fill();
-        } else {
-          const glowGradient = ctx.createRadialGradient(rx, ry, 0, rx, ry, s.glow);
-          glowGradient.addColorStop(0, `rgba(186, 212, 255, ${glowAlpha})`);
-          glowGradient.addColorStop(1, "rgba(0, 0, 0, 0)");
-          ctx.fillStyle = glowGradient;
-          ctx.beginPath();
-          ctx.arc(rx, ry, s.glow, 0, Math.PI * 2);
-          ctx.fill();
-
-          ctx.beginPath();
-          ctx.arc(rx, ry, s.r * twinkle, 0, Math.PI * 2);
-          ctx.fillStyle = s.color.replace(/[\d.]+\)$/, `${alpha})`);
-          ctx.fill();
+        if (s.bright) {
+          ctx.globalAlpha = alpha;
+          drawSparkleStar(ctx, rx, ry, 4, s.r * 4.5 * twinkle, s.r * 0.4, `rgb(${palette[s.tint]})`);
         }
       });
+      ctx.globalAlpha = 1;
 
-      // --- رابعاً: القمر السيبراني المتوهج بالأخضر النيون ---
-      const moonX = canvas.width * 0.76 + (mouse.x * 6);
-      const moonY = canvas.height * 0.22 + (mouse.y * 6);
-      const moonRadius = Math.min(canvas.width, canvas.height) * 0.11 + 35;
+      // --- رابعاً: أفق الكوكب ---
+      drawHorizon();
 
-      ctx.save();
-      ctx.beginPath();
-      ctx.arc(moonX, moonY, moonRadius, 0, Math.PI * 2);
-      ctx.clip();
-
-      ctx.fillStyle = "#121815"; 
-      ctx.fillRect(moonX - moonRadius, moonY - moonRadius, moonRadius * 2, moonRadius * 2);
-
-      drawMoonCrater(ctx, moonX, moonY, -moonRadius * 0.3, -moonRadius * 0.2, moonRadius * 0.2);
-      drawMoonCrater(ctx, moonX, moonY, moonRadius * 0.2, moonRadius * 0.3, moonRadius * 0.16);
-      drawMoonCrater(ctx, moonX, moonY, -moonRadius * 0.1, moonRadius * 0.4, moonRadius * 0.12);
-
-      const moonShadow = ctx.createRadialGradient(
-        moonX - moonRadius * 0.4, moonY - moonRadius * 0.4, moonRadius * 0.5,
-        moonX, moonY, moonRadius * 1.1
-      );
-      moonShadow.addColorStop(0, "rgba(56, 189, 248, 0.22)");
-      moonShadow.addColorStop(0.5, "rgba(8, 20, 48, 0.4)");
-      moonShadow.addColorStop(0.85, "rgba(0, 0, 0, 0.95)");
-      moonShadow.addColorStop(1, "rgba(0, 0, 0, 1)");
-
-      ctx.fillStyle = moonShadow;
-      ctx.fillRect(moonX - moonRadius, moonY - moonRadius, moonRadius * 2, moonRadius * 2);
-      ctx.restore();
-
-      // --- خامساً: الصخور النارية البركانية بأسفل الواجهة ---
-      fireRocks.forEach((rock) => {
-        const currentRockX = rock.x + (mouse.x * 35);
-        const lavaPulse = Math.sin(time * rock.pulseSpeed + rock.phase) * 0.2 + 0.6;
-
-        ctx.fillStyle = "#0c100e";
-        ctx.beginPath();
-        ctx.ellipse(currentRockX, rock.y, rock.rX, rock.rY, 0, 0, Math.PI * 2);
-        ctx.fill();
-
-        ctx.save();
-        ctx.beginPath();
-        ctx.ellipse(currentRockX, rock.y, rock.rX * 0.9, rock.rY * 0.85, 0, 0, Math.PI * 2);
-        ctx.clip();
-
-        ctx.strokeStyle = `rgba(125, 211, 252, ${lavaPulse * 0.9})`;
-        ctx.lineWidth = 4;
-        ctx.beginPath();
-        ctx.moveTo(currentRockX - rock.rX, rock.y);
-        ctx.bezierCurveTo(currentRockX - 40, rock.y + 25, currentRockX + 40, rock.y - 20, currentRockX + rock.rX, rock.y + 10);
-        ctx.stroke();
-
-        ctx.strokeStyle = `rgba(56, 189, 248, ${lavaPulse * 0.6})`;
-        ctx.lineWidth = 2.5;
-        ctx.beginPath();
-        ctx.moveTo(currentRockX - rock.rX * 0.4, rock.y + 20);
-        ctx.lineTo(currentRockX + rock.rX * 0.5, rock.y - 10);
-        ctx.stroke();
-
-        ctx.restore();
-      });
-
-      animationId = requestAnimationFrame(draw);
+      // مع تقليل الحركة نرسم إطارًا ثابتًا فقط
+      if (!prefersReducedMotion) animationId = requestAnimationFrame(draw);
     };
 
     const handleMouseMove = (e) => {
@@ -365,12 +304,19 @@ export default function UltimateCyberSpaceBackground() {
     setSize();
     draw();
 
-    window.addEventListener("resize", setSize);
+    const handleResize = () => {
+      setSize();
+      if (prefersReducedMotion) draw();
+    };
+
+    window.addEventListener("resize", handleResize);
+    if (prefersReducedMotion) window.addEventListener("scroll", draw, { passive: true });
     window.addEventListener("mousemove", handleMouseMove);
     window.addEventListener("touchmove", handleTouchMove, { passive: true });
 
     return () => {
-      window.removeEventListener("resize", setSize);
+      window.removeEventListener("resize", handleResize);
+      window.removeEventListener("scroll", draw);
       window.removeEventListener("mousemove", handleMouseMove);
       window.removeEventListener("touchmove", handleTouchMove);
       cancelAnimationFrame(animationId);

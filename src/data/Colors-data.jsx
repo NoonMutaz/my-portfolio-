@@ -1,3 +1,5 @@
+import { t } from "../i18n";
+
 export const colors = {
   space: "#020818",
   spaceDeep: "#010510",
@@ -18,9 +20,9 @@ export const colors = {
 };
 
 export const fonts = {
-  display: '"Exo 2", sans-serif',
-  body: '"DM Sans", sans-serif',
-  mono: '"JetBrains Mono", monospace',
+  display: t('"Exo 2", sans-serif', '"Alexandria", sans-serif'),
+  body: t('"DM Sans", sans-serif', '"IBM Plex Sans Arabic", sans-serif'),
+  mono: t('"JetBrains Mono", monospace', '"IBM Plex Sans Arabic", sans-serif'),
 };
 
 export const ease = [0.25, 0.1, 0.25, 1];

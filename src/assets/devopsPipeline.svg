@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 480" width="800" height="480" font-family="'Exo 2','Segoe UI',Helvetica,Arial,sans-serif" text-anchor="middle">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0e285a"/><stop offset="1" stop-color="#020818"/></linearGradient>
+    <marker id="a" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#38bdf8"/></marker>
+  </defs>
+  <rect width="800" height="480" fill="url(#bg)"/>
+  <text x="400" y="66" font-size="30" font-weight="700" fill="#e8f4ff">GitOps CI/CD Pipeline</text>
+  <rect x="70" y="110" width="200" height="90" rx="12" fill="#061228" stroke="#38bdf8" stroke-opacity=".55" stroke-width="2"/>
+  <text x="170" y="152" font-size="24" font-weight="700" fill="#e8f4ff">Flask App</text>
+  <text x="170" y="179" font-size="18" fill="#7dd3fc">git push</text>
+  <rect x="300" y="110" width="200" height="90" rx="12" fill="#061228" stroke="#38bdf8" stroke-opacity=".55" stroke-width="2"/>
+  <text x="400" y="152" font-size="24" font-weight="700" fill="#e8f4ff">GitHub Actions</text>
+  <text x="400" y="179" font-size="18" fill="#7dd3fc">CI pipeline</text>
+  <rect x="530" y="110" width="200" height="90" rx="12" fill="#061228" stroke="#38bdf8" stroke-opacity=".55" stroke-width="2"/>
+  <text x="630" y="152" font-size="24" font-weight="700" fill="#e8f4ff">Docker Hub</text>
+  <text x="630" y="179" font-size="18" fill="#7dd3fc">amd64 + arm64</text>
+  <rect x="530" y="250" width="200" height="90" rx="12" fill="#061228" stroke="#38bdf8" stroke-opacity=".55" stroke-width="2"/>
+  <text x="630" y="292" font-size="24" font-weight="700" fill="#e8f4ff">Helm Chart</text>
+  <text x="630" y="319" font-size="18" fill="#7dd3fc">new image tag</text>
+  <rect x="300" y="250" width="200" height="90" rx="12" fill="#061228" stroke="#38bdf8" stroke-opacity=".55" stroke-width="2"/>
+  <text x="400" y="292" font-size="24" font-weight="700" fill="#e8f4ff">Argo CD</text>
+  <text x="400" y="319" font-size="18" fill="#7dd3fc">auto-sync</text>
+  <rect x="70" y="250" width="200" height="90" rx="12" fill="#061228" stroke="#38bdf8" stroke-opacity=".55" stroke-width="2"/>
+  <text x="170" y="292" font-size="24" font-weight="700" fill="#e8f4ff">Kubernetes</text>
+  <text x="170" y="319" font-size="18" fill="#7dd3fc">Minikube</text>
+  <g stroke="#38bdf8" stroke-width="3" fill="none">
+    <path d="M272 155H296" marker-end="url(#a)"/><path d="M502 155H526" marker-end="url(#a)"/>
+    <path d="M630 203V246" marker-end="url(#a)"/>
+    <path d="M528 295H504" marker-end="url(#a)"/><path d="M298 295H274" marker-end="url(#a)"/>
+  </g>
+  <rect x="70" y="378" width="660" height="54" rx="12" fill="#38bdf8" fill-opacity=".1" stroke="#7dd3fc" stroke-opacity=".5" stroke-width="2" stroke-dasharray="7 6"/>
+  <text x="400" y="412" font-size="21" font-weight="600" fill="#7dd3fc">Terraform provisions the cluster and Argo CD</text>
+</svg>

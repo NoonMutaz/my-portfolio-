@@ -2,6 +2,7 @@ import styled from "styled-components";
 import { Container } from "react-bootstrap";
 import { FaGithub, FaLinkedin, FaEnvelope } from "react-icons/fa";
 import { colors, fonts } from "../../data/Colors-data";
+import { t } from "../../i18n";
 
 const FooterBar = styled.footer`
   padding: 2rem 0;
@@ -58,7 +59,7 @@ export default function Footer() {
     <FooterBar>
       <Container>
         <Inner>
-          <Copyright>© {year} Noon Almutaz</Copyright>
+          <Copyright>© {year} {t("Noon Almutaz", "نون المعتز")}</Copyright>
           <SocialLinks>
             <SocialLink
               href="https://github.com/NoonMutaz"
@@ -78,7 +79,7 @@ export default function Footer() {
             </SocialLink>
             <SocialLink
               href="mailto:noonalmutaz002@gmail.com"
-              aria-label="Email"
+              aria-label={t("Email", "البريد الإلكتروني")}
             >
               <FaEnvelope />
             </SocialLink>

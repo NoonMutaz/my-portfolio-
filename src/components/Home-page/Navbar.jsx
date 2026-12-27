@@ -3,6 +3,7 @@ import { Container, Navbar, Nav } from "react-bootstrap";
 import styled from "styled-components";
 import { colors, fonts } from "../../data/Colors-data";
 import cv from "../../assets/Noon_Almutaz_cv.pdf";
+import { t } from "../../i18n";
 
 const GlassNavbar = styled(Navbar)`
   background: rgba(2, 8, 24, 0.72);
@@ -25,7 +26,7 @@ const Brand = styled(Navbar.Brand)`
 
 const NeonNavLink = styled(Nav.Link)`
   font-family: ${fonts.mono};
-  font-size: 0.72rem;
+  font-size: ${t("0.72rem", "0.88rem")};
   letter-spacing: 0.08em;
   text-transform: uppercase;
   color: ${(props) => (props.$active ? colors.accentLight : colors.muted)} !important;
@@ -58,14 +59,14 @@ const NeonNavLink = styled(Nav.Link)`
 const ResumeButton = styled.a`
   display: inline-flex;
   align-items: center;
-  margin-left: 0.75rem;
+  margin-inline-start: 0.75rem;
   padding: 0.42rem 1rem;
   border-radius: 6px;
   border: 1px solid ${colors.borderHover};
   background: ${colors.accentSoft};
   color: ${colors.accentLight};
   font-family: ${fonts.mono};
-  font-size: 0.68rem;
+  font-size: ${t("0.68rem", "0.82rem")};
   font-weight: 600;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -78,13 +79,26 @@ const ResumeButton = styled.a`
   }
 `;
 
+const LanguageLink = styled(ResumeButton)`
+  border-color: transparent;
+  background: none;
+  font-family: "IBM Plex Sans Arabic", sans-serif;
+  font-size: 0.82rem;
+  letter-spacing: 0;
+  text-transform: none;
+
+  @media (max-width: 991px) {
+    margin-inline-start: 0.25rem;
+  }
+`;
+
 const NAV_ITEMS = [
-  { id: "home", label: "Home" },
-  { id: "experience", label: "Experience" },
-  { id: "projects", label: "Projects" },
-  { id: "technologies", label: "Tech" },
-  { id: "about", label: "About" },
-  { id: "contact", label: "Contact" },
+  { id: "home", label: t("Home", "الرئيسية") },
+  { id: "experience", label: t("Experience", "الخبرات") },
+  { id: "projects", label: t("Projects", "المشاريع") },
+  { id: "technologies", label: t("Tech", "التقنيات") },
+  { id: "about", label: t("About", "عني") },
+  { id: "contact", label: t("Contact", "تواصل") },
 ];
 
 function NavBar() {
@@ -112,7 +126,7 @@ function NavBar() {
     <GlassNavbar expand="lg" variant="dark" fixed="top">
       <Container>
         <Brand href="#home">
-          Noon<span>.</span>
+          {t("Noon", "نون")}<span>.</span>
         </Brand>
         <Navbar.Toggle aria-controls="portfolio-navbar" />
         <Navbar.Collapse id="portfolio-navbar" className="justify-content-end">
@@ -123,8 +137,11 @@ function NavBar() {
               </NeonNavLink>
             ))}
             <ResumeButton href={cv} download>
-              Resume
+              {t("Resume", "السيرة الذاتية")}
             </ResumeButton>
+            <LanguageLink href={t("/ar/", "/")} hrefLang={t("ar", "en")} lang={t("ar", "en")}>
+              {t("العربية", "English")}
+            </LanguageLink>
           </Nav>
         </Navbar.Collapse>
       </Container>

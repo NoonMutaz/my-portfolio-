@@ -1,7 +1,8 @@
 import { Button, Row, Col } from "react-bootstrap";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import styled from "styled-components";
-import { motion } from "framer-motion";
+import { motion, useReducedMotion } from "framer-motion";
 import {
   FaUser,
   FaEnvelope,
@@ -10,8 +11,13 @@ import {
   FaPhone,
   FaLinkedin,
   FaGithub,
+  FaCopy,
+  FaCheck,
+  FaFileDownload,
 } from "react-icons/fa";
 import { colors, fonts, gradients } from "../../data/Colors-data";
+import cv from "../../assets/Noon_Almutaz_cv.pdf";
+import { t } from "../../i18n";
 
 const RECIPIENT_EMAIL = "noonalmutaz002@gmail.com";
 const WEB3FORMS_ACCESS_KEY = import.meta.env.VITE_WEB3FORMS_ACCESS_KEY;
@@ -26,7 +32,7 @@ const ContactWrapper = styled.div`
 
 const ContactCard = styled.div`
   display: grid;
-  grid-template-columns: 1fr 1.4fr;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr);
   gap: 0;
   border-radius: 23px;
   overflow: hidden;
@@ -35,7 +41,7 @@ const ContactCard = styled.div`
   color: ${colors.white};
 
   @media (max-width: 768px) {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 `;
 
@@ -47,13 +53,13 @@ const InfoPanel = styled.div`
     rgba(6, 18, 48, 0.4) 60%,
     transparent 100%
   );
-  border-right: 1px solid ${colors.border};
+  border-inline-end: 1px solid ${colors.border};
   display: flex;
   flex-direction: column;
   gap: 1.5rem;
 
   @media (max-width: 768px) {
-    border-right: none;
+    border-inline-end: none;
     border-bottom: 1px solid rgba(255, 255, 255, 0.06);
   }
 `;
@@ -110,8 +116,106 @@ const QuickLink = styled.a`
     border-color: ${colors.borderHover};
     background: rgba(56, 189, 248, 0.12);
     color: ${colors.white};
-    transform: translateX(4px);
+    transform: translateX(${t("4px", "-4px")});
   }
+`;
+
+const EmailRow = styled.div`
+  display: flex;
+  gap: 0.5rem;
+
+  > a {
+    flex: 1;
+    min-width: 0;
+  }
+`;
+
+const CopyButton = styled.button`
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 46px;
+  border-radius: 12px;
+  border: 1px solid ${colors.border};
+  background: ${colors.accentSoft};
+  color: ${({ $copied }) => ($copied ? colors.white : colors.neon)};
+  transition: all 0.25s ease;
+
+  &:hover {
+    border-color: ${colors.borderHover};
+    background: rgba(56, 189, 248, 0.18);
+  }
+`;
+
+const ResumeLink = styled(QuickLink)`
+  justify-content: center;
+  border-color: ${colors.borderHover};
+  color: ${colors.white};
+  font-weight: 600;
+`;
+
+const VisuallyHidden = styled.span`
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+`;
+
+const SentPanel = styled(motion.div)`
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.75rem;
+  min-height: 420px;
+  padding: clamp(1.8rem, 4vw, 2.5rem);
+  text-align: center;
+  background: radial-gradient(circle at 50% 38%, rgba(56, 189, 248, 0.16), ${colors.spaceDeep} 62%);
+`;
+
+const SentIcon = styled.span`
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 64px;
+  height: 64px;
+  margin-bottom: 0.5rem;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #0ea5e9, #7dd3fc);
+  color: #021018;
+  font-size: 1.4rem;
+  box-shadow: 0 0 40px rgba(56, 189, 248, 0.45);
+`;
+
+const SendAnother = styled.button`
+  margin-top: 0.75rem;
+  padding: 0.6rem 1.2rem;
+  border-radius: 6px;
+  border: 1px solid ${colors.border};
+  background: transparent;
+  color: ${colors.accentLight};
+  font-size: 0.88rem;
+  font-weight: 600;
+
+  &:hover {
+    border-color: ${colors.borderHover};
+    background: ${colors.accentSoft};
+  }
+`;
+
+/* Drawn pointing right, then turned to face its direction of travel */
+const MeteorTrail = styled(motion.span)`
+  position: fixed;
+  z-index: 2500;
+  width: 170px;
+  height: 3px;
+  border-radius: 3px;
+  background: linear-gradient(to right, transparent, #38bdf8 70%, #ffffff);
+  filter: drop-shadow(0 0 8px #38bdf8);
+  pointer-events: none;
 `;
 
 const FormPanel = styled.form`
@@ -130,7 +234,7 @@ const FieldLabel = styled.label`
   color: ${colors.muted};
   font-family: ${fonts.mono};
   font-weight: 500;
-  font-size: 0.72rem;
+  font-size: ${t("0.72rem", "0.85rem")};
   margin-bottom: 0.5rem;
   letter-spacing: 0.1em;
   text-transform: uppercase;
@@ -142,7 +246,8 @@ const inputStyles = `
   border: 1px solid ${colors.border};
   color: ${colors.white};
   border-radius: 6px;
-  padding: 0.85rem 1rem 0.85rem 2.75rem;
+  padding-block: 0.85rem;
+  padding-inline: 2.75rem 1rem;
   font-size: 0.95rem;
   font-family: inherit;
   line-height: 1.5;
@@ -177,7 +282,7 @@ const InputWrap = styled.div`
 
   svg {
     position: absolute;
-    left: 1rem;
+    inset-inline-start: 1rem;
     top: 50%;
     transform: translateY(-50%);
     color: ${colors.accent};
@@ -186,7 +291,8 @@ const InputWrap = styled.div`
     z-index: 1;
   }
 
-  &.textarea svg {
+  /* Not "textarea": daisyUI styles that class name */
+  &.multiline svg {
     top: 1rem;
     transform: none;
   }
@@ -250,17 +356,31 @@ const StatusMessage = styled.div`
         : "#9ca3af"};
 `;
 
+/** One shooting star that carries the message up and out of the screen. */
+function Meteor({ from, onDone }) {
+  const dx = Math.min(window.innerWidth * 0.4, 520);
+  const dy = -(from.y + 200);
+  const angle = (Math.atan2(dy, dx) * 180) / Math.PI;
+
+  return createPortal(
+    <MeteorTrail
+      aria-hidden="true"
+      style={{ left: from.x - 85, top: from.y }}
+      initial={{ x: 0, y: 0, rotate: angle, scaleX: 0.2, opacity: 0 }}
+      animate={{ x: dx, y: dy, rotate: angle, scaleX: 1, opacity: [0, 1, 1, 0.9] }}
+      transition={{ duration: 1.1, ease: [0.5, 0, 0.8, 0.5] }}
+      onAnimationComplete={onDone}
+    />,
+    document.body
+  );
+}
+
 const QUICK_LINKS = [
   // {
   //   href: "tel:+966581019574",
   //   icon: FaPhone,
   //   label: "+966 581 019 574",
   // },
-  {
-    href: `mailto:${RECIPIENT_EMAIL}`,
-    icon: FaEnvelope,
-    label: RECIPIENT_EMAIL,
-  },
   {
     href: "https://www.linkedin.com/in/noon-almutaz-059a61267",
     icon: FaLinkedin,
@@ -306,36 +426,74 @@ async function sendContactEmail({ name, email, message }) {
   return data;
 }
 
+const EMPTY_FORM = { name: "", email: "", message: "" };
+// Survives closing the rocket, so a half-written message is not lost
+let draft = EMPTY_FORM;
+
 export default function Contact() {
-  const [formData, setFormData] = useState({
-    name: "",
-    email: "",
-    message: "",
-  });
+  const [formData, setFormData] = useState(draft);
+  const updateForm = (next) => {
+    draft = next;
+    setFormData(next);
+  };
 
   const [status, setStatus] = useState({ type: "", message: "" });
   const [isSending, setIsSending] = useState(false);
+  const [isSent, setIsSent] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const [meteor, setMeteor] = useState(null);
+  const submitRef = useRef(null);
+  const sentRef = useRef(null);
+  const reducedMotion = useReducedMotion();
+
+  // The form is gone at this point, so move focus to its replacement
+  useEffect(() => {
+    if (isSent) sentRef.current?.focus({ preventScroll: true });
+  }, [isSent]);
+
+  useEffect(() => {
+    if (!copied) return undefined;
+    const timer = setTimeout(() => setCopied(false), 2000);
+    return () => clearTimeout(timer);
+  }, [copied]);
+
+  const copyEmail = async () => {
+    try {
+      await navigator.clipboard.writeText(RECIPIENT_EMAIL);
+      setCopied(true);
+    } catch (error) {
+      console.error("Could not copy the email address:", error);
+    }
+  };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     setIsSending(true);
-    setStatus({ type: "loading", message: "Sending your message..." });
+    setStatus({ type: "loading", message: t("Sending your message...", "جارٍ إرسال رسالتك...") });
 
     try {
       await sendContactEmail(formData);
-      setFormData({ name: "", email: "", message: "" });
-      setStatus({
-        type: "success",
-        message: "Message sent! I'll get back to you soon.",
-      });
+      updateForm(EMPTY_FORM);
+      setStatus({ type: "", message: "" });
+      const button = submitRef.current?.getBoundingClientRect();
+      if (button && !reducedMotion) {
+        setMeteor({ x: button.left + button.width / 2, y: button.top });
+      }
+      setIsSent(true);
     } catch (error) {
       console.error("Error sending message:", error);
       const isMissingKey = error.message === "MISSING_ACCESS_KEY";
       setStatus({
         type: "error",
         message: isMissingKey
-          ? `Email is not configured yet. Please contact me at ${RECIPIENT_EMAIL}.`
-          : `Something went wrong. Please email me at ${RECIPIENT_EMAIL}.`,
+          ? t(
+              `Email is not configured yet. Please contact me at ${RECIPIENT_EMAIL}.`,
+              `الإرسال من هنا غير مفعّل بعد. راسلني على ${RECIPIENT_EMAIL}`
+            )
+          : t(
+              `Something went wrong. Please email me at ${RECIPIENT_EMAIL}.`,
+              `حدث خطأ. راسلني على ${RECIPIENT_EMAIL}`
+            ),
       });
     } finally {
       setIsSending(false);
@@ -343,67 +501,98 @@ export default function Contact() {
   };
 
   return (
-    <motion.div
-      initial={{ opacity: 0, y: 20 }}
-      whileInView={{ opacity: 1, y: 0 }}
-      viewport={{ once: true, amount: 0.3 }}
-      transition={{ duration: 0.6, ease: "easeOut" }}
-    >
-      <Row className="justify-content-center">
-        <Col
-          as={motion.div}
-          lg={10}
-          initial={{ opacity: 0, scale: 0.98 }}
-          whileInView={{ opacity: 1, scale: 1 }}
-          viewport={{ once: true, amount: 0.35 }}
-          transition={{ duration: 0.5, delay: 0.1 }}
-        >
-          <ContactWrapper>
-            <ContactCard>
-              <InfoPanel>
-                <div>
-                  <PanelTitle>Let's connect</PanelTitle>
-                  <PanelText>
-                    Have a project in mind or want to collaborate? Send me a
-                    message and I'll respond as soon as possible.
-                  </PanelText>
-                </div>
+    <Row className="justify-content-center">
+      <Col lg={10}>
+        <ContactWrapper>
+          <ContactCard>
+            <InfoPanel>
+              <div>
+                <PanelTitle style={{ marginBottom: "0.6rem" }}>{t("Let's work together", "لنعمل معًا")}</PanelTitle>
+                <PanelText>
+                  {t(
+                    "I'm open to software engineering roles. Send me a message and I'll reply within 24 hours.",
+                    "أرحّب بفرص العمل في هندسة البرمجيات. أرسل لي رسالة وسأرد خلال 24 ساعة."
+                  )}
+                </PanelText>
+              </div>
 
-                <QuickLinks>
-                  {QUICK_LINKS.map(({ href, icon: Icon, label, external }) => (
-                    <QuickLink
-                      key={href}
-                      href={href}
-                      target={external ? "_blank" : undefined}
-                      rel={external ? "noreferrer" : undefined}
-                    >
-                      <Icon />
-                      <span>{label}</span>
-                    </QuickLink>
-                  ))}
-                </QuickLinks>
-              </InfoPanel>
+              <QuickLinks>
+                <ResumeLink href={cv} download="Noon_Almutaz_CV.pdf">
+                  <FaFileDownload />
+                  <span>{t("Download resume", "تحميل السيرة الذاتية (بالإنجليزية)")}</span>
+                </ResumeLink>
+                <EmailRow>
+                  <QuickLink href={`mailto:${RECIPIENT_EMAIL}`}>
+                    <FaEnvelope />
+                    <span dir="ltr">{RECIPIENT_EMAIL}</span>
+                  </QuickLink>
+                  <CopyButton
+                    type="button"
+                    onClick={copyEmail}
+                    $copied={copied}
+                    aria-label={t("Copy email address", "نسخ البريد الإلكتروني")}
+                    title={copied ? t("Copied", "تم النسخ") : t("Copy email address", "نسخ البريد الإلكتروني")}
+                  >
+                    {copied ? <FaCheck /> : <FaCopy />}
+                  </CopyButton>
+                  <VisuallyHidden role="status">
+                    {copied ? t("Email address copied", "تم نسخ البريد الإلكتروني") : ""}
+                  </VisuallyHidden>
+                </EmailRow>
+                {QUICK_LINKS.map(({ href, icon: Icon, label, external }) => (
+                  <QuickLink
+                    key={href}
+                    href={href}
+                    target={external ? "_blank" : undefined}
+                    rel={external ? "noreferrer" : undefined}
+                  >
+                    <Icon />
+                    <span>{label}</span>
+                  </QuickLink>
+                ))}
+              </QuickLinks>
+            </InfoPanel>
 
+            {isSent ? (
+              <SentPanel
+                initial={{ opacity: 0, scale: 0.96 }}
+                animate={{ opacity: 1, scale: 1 }}
+                transition={{ duration: 0.5, ease: "easeOut" }}
+              >
+                <SentIcon aria-hidden="true">
+                  <FaCheck />
+                </SentIcon>
+                <PanelTitle ref={sentRef} tabIndex={-1} style={{ outline: "none" }}>
+                  {t("Your message is on its way!", "رسالتك في الطريق!")}
+                </PanelTitle>
+                <PanelText>
+                  {t("Thanks for reaching out. I'll reply within 24 hours.", "شكرًا لتواصلك. سأرد خلال 24 ساعة.")}
+                </PanelText>
+                <SendAnother type="button" onClick={() => setIsSent(false)}>
+                  {t("Send another message", "إرسال رسالة أخرى")}
+                </SendAnother>
+              </SentPanel>
+            ) : (
               <FormPanel onSubmit={handleSubmit}>
                 <FieldGroup>
-                  <FieldLabel htmlFor="contact-name">Name</FieldLabel>
+                  <FieldLabel htmlFor="contact-name">{t("Name", "الاسم")}</FieldLabel>
                   <InputWrap>
                     <FaUser />
                     <StyledInput
                       id="contact-name"
                       type="text"
                       required
-                      placeholder="Your name"
+                      placeholder={t("Your name", "اسمك")}
                       value={formData.name}
                       onChange={(e) =>
-                        setFormData({ ...formData, name: e.target.value })
+                        updateForm({ ...formData, name: e.target.value })
                       }
                     />
                   </InputWrap>
                 </FieldGroup>
 
                 <FieldGroup>
-                  <FieldLabel htmlFor="contact-email">Email</FieldLabel>
+                  <FieldLabel htmlFor="contact-email">{t("Email", "البريد الإلكتروني")}</FieldLabel>
                   <InputWrap>
                     <FaEnvelope />
                     <StyledInput
@@ -413,33 +602,33 @@ export default function Contact() {
                       placeholder="you@example.com"
                       value={formData.email}
                       onChange={(e) =>
-                        setFormData({ ...formData, email: e.target.value })
+                        updateForm({ ...formData, email: e.target.value })
                       }
                     />
                   </InputWrap>
                 </FieldGroup>
 
                 <FieldGroup>
-                  <FieldLabel htmlFor="contact-message">Message</FieldLabel>
-                  <InputWrap className="textarea">
+                  <FieldLabel htmlFor="contact-message">{t("Message", "الرسالة")}</FieldLabel>
+                  <InputWrap className="multiline">
                     <FaCommentDots />
                     <StyledTextarea
                       id="contact-message"
                       required
                       rows={4}
-                      placeholder="Tell me about your project or idea..."
+                      placeholder={t("Tell me about the role or project...", "أخبرني عن الوظيفة أو المشروع...")}
                       value={formData.message}
                       onChange={(e) =>
-                        setFormData({ ...formData, message: e.target.value })
+                        updateForm({ ...formData, message: e.target.value })
                       }
                     />
                   </InputWrap>
                 </FieldGroup>
 
                 <SubmitRow>
-                  <NeonButton type="submit" disabled={isSending}>
-                    <FaPaperPlane />
-                    {isSending ? "Sending..." : "Send Message"}
+                  <NeonButton ref={submitRef} type="submit" disabled={isSending}>
+                    <FaPaperPlane style={t(undefined, { transform: "scaleX(-1)" })} />
+                    {isSending ? t("Sending...", "جارٍ الإرسال...") : t("Send Message", "إرسال الرسالة")}
                   </NeonButton>
 
                   {status.message && (
@@ -453,10 +642,11 @@ export default function Contact() {
                   )}
                 </SubmitRow>
               </FormPanel>
-            </ContactCard>
-          </ContactWrapper>
-        </Col>
-      </Row>
-    </motion.div>
+            )}
+          </ContactCard>
+        </ContactWrapper>
+        {meteor && <Meteor from={meteor} onDone={() => setMeteor(null)} />}
+      </Col>
+    </Row>
   );
 }

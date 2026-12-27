@@ -217,15 +217,21 @@ const fragmentShader = `
       parent.style.position = 'relative';
     }
 
-    const renderer = new THREE.WebGLRenderer({
-      antialias: !isTouch,
-      alpha: true,
-      depth: false,
-      stencil: false,
-      powerPreference: isTouch ? 'low-power' : 'high-performance',
-      premultipliedAlpha: false,
-      preserveDrawingBuffer: false
-    });
+    let renderer;
+    try {
+      renderer = new THREE.WebGLRenderer({
+        antialias: !isTouch,
+        alpha: true,
+        depth: false,
+        stencil: false,
+        powerPreference: isTouch ? 'low-power' : 'high-performance',
+        premultipliedAlpha: false,
+        preserveDrawingBuffer: false
+      });
+    } catch {
+      // Without WebGL the page simply has no cursor trail
+      return undefined;
+    }
     renderer.setClearColor(0x000000, 0);
     rendererRef.current = renderer;
 

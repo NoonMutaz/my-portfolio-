@@ -1,20 +1,14 @@
 import styled from "styled-components";
 import { Container } from "react-bootstrap";
-import { motion } from "framer-motion";
-import Frameworks from "./Frameworks";
 import Navbar from "./Navbar";
 import Hero from "./Hero";
-import Projects from "./Projects";
-import About from "./About";
-import Contact from "./Contact";
-import Certificates from "./Certificates";
-import Experience from "./Experience";
+import Galaxy from "./Galaxy";
 import Footer from "../common/Footer";
 import BackToTop from "../common/BackToTop";
-import SectionHeader from "../common/SectionHeader";
 import GhostCursor from '../common/GhostCursor'
 
-import { colors } from "../../data/Colors-data";
+import { colors, fonts } from "../../data/Colors-data";
+import { t } from "../../i18n";
 
 const PageShell = styled.div`
   position: relative;
@@ -22,9 +16,9 @@ const PageShell = styled.div`
 `;
 
 const Section = styled.section`
-  padding: clamp(4.5rem, 8vw, 6.5rem) 0;
+  padding: clamp(2.5rem, 5vh, 3.5rem) 0;
   position: relative;
-  scroll-margin-top: 88px;
+  scroll-margin-top: 67px;
 
   &::before {
     content: "";
@@ -43,22 +37,28 @@ const Section = styled.section`
   }
 `;
 
-const SectionMotion = motion(Section);
+const Heading = styled.div`
+  text-align: center;
 
-const containerVariants = {
-  hidden: { opacity: 0 },
-  visible: {
-    opacity: 1,
-    transition: { staggerChildren: 0.12, delayChildren: 0.08 },
-  },
-};
+  h2 {
+    margin: 0;
+    font-family: ${fonts.display};
+    font-size: clamp(1.75rem, 4vw, 2.4rem);
+    font-weight: 700;
+    letter-spacing: -0.03em;
+    line-height: 1.15;
+    color: ${colors.white};
+  }
+
+  p {
+    margin: 0.4rem 0 0;
+    color: ${colors.muted};
+  }
+`;
 
 function HomePage() {
   return (
     <PageShell>
-      <Navbar />
-      <BackToTop />
-
 <PageShell>
   <GhostCursor
     color="#3B82F6"
@@ -85,117 +85,17 @@ function HomePage() {
   <Navbar />
   <BackToTop />
   <Hero />
-  ...
 
-      
-
-      <Section id="experience">
+      <Section id="galaxy" style={{ overflow: "clip" }}>
         <Container>
-          <SectionHeader
-            index="01"
-            title="Work Experience"
-          ///  subtitle="Roles where I've shipped production software and grown as an engineer."
-          />
-          <motion.div
-            initial="hidden"
-            whileInView="visible"
-            viewport={{ once: true, amount: 0.12 }}
-            variants={containerVariants}
-          >
-            <Experience />
-          </motion.div>
+          <Heading>
+            <h2>{t("Explore my galaxy", "استكشف مجرتي")}</h2>
+            <p>{t("Pick a planet or a spacecraft to see what's inside.", "اختر كوكبًا أو مركبة لترى ما بداخلها.")}</p>
+          </Heading>
         </Container>
+        <Galaxy />
       </Section>
 </PageShell>
-      <Section id="projects">
-        <Container>
-          <SectionHeader
-            index="02"
-            title="  Projects"
-            subtitle="A sample of products I've designed and shipped end to end."
-          />
-          <motion.div
-            initial="hidden"
-            whileInView="visible"
-            viewport={{ once: true, amount: 0.12 }}
-            variants={containerVariants}
-          >
-            <Projects />
-          </motion.div>
-        </Container>
-      </Section>
-
-      <Section id="technologies">
-        <Container>
-          <SectionHeader
-            index="03"
-            title="Technologies"
-            subtitle="Tools and frameworks I reach for when building products."
-          />
-          <Frameworks />
-        </Container>
-      </Section>
-
-      <Section id="about">
-        <Container>
-          <SectionHeader
-            index="04"
-            title="About Me"
-            subtitle="Engineering background, craft, and how I approach building software."
-          />
-          <motion.div
-            initial="hidden"
-            whileInView="visible"
-            viewport={{ once: true, amount: 0.15 }}
-            variants={containerVariants}
-          >
-            <About />
-          </motion.div>
-        </Container>
-      </Section>
-
-      <Section>
-        <Container>
-          <SectionHeader
-            index="05"
-            title="Certifications"
-            subtitle="Continuous learning across engineering, testing, and architecture."
-          />
-          <motion.div
-            initial="hidden"
-            whileInView="visible"
-            viewport={{ once: true, amount: 0.12 }}
-            variants={containerVariants}
-          >
-            <Certificates />
-          </motion.div>
-        </Container>
-      </Section>
-
-      <SectionMotion
-        id="contact"
-        initial={{ opacity: 0, y: 32 }}
-        whileInView={{ opacity: 1, y: 0 }}
-        viewport={{ once: true, amount: 0.15 }}
-        transition={{ duration: 0.7 }}
-      >
-        <Container>
-          <SectionHeader
-            index="06"
-            title="Contact me"
-            subtitle="I typically respond within 24 hours."
-          />
-          <motion.div
-            initial="hidden"
-            whileInView="visible"
-            viewport={{ once: true, amount: 0.15 }}
-            variants={containerVariants}
-          >
-            <Contact />
-          </motion.div>
-        </Container>
-      </SectionMotion>
-
       <Footer />
     </PageShell>
   );

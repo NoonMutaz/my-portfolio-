@@ -1,175 +1,166 @@
 import styled from "styled-components";
-import { Row, Col } from "react-bootstrap";
 import { motion } from "framer-motion";
 import { colors, fonts } from "../../data/Colors-data";
+import useMediaQuery from "../../hooks/useMediaQuery";
+import WorldMap, { CityLight } from "../common/WorldMap";
+import { inReadingOrder, t } from "../../i18n";
 
-const ExperienceCard = styled(motion.article)`
-  background: ${colors.surface};
-  border: 1px solid ${colors.border};
-  border-radius: 8px;
-  padding: 1.75rem;
-  height: 100%;
-  position: relative;
-  overflow: hidden;
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  transition: border-color 0.25s ease, transform 0.25s ease;
-
-  &::before {
-    content: "";
-    position: absolute;
-    top: 0;
-    left: 0;
-    width: 3px;
-    height: 100%;
-    background: linear-gradient(to bottom, ${colors.neon}, transparent);
-    opacity: 0;
-    transition: opacity 0.25s ease;
-  }
-
-  &:hover {
-    border-color: ${colors.borderHover};
-    transform: translateY(-4px);
-
-    &::before {
-      opacity: 1;
-    }
-  }
-`;
-
-const CardHeader = styled.div`
-  margin-bottom: 1.25rem;
-`;
-
-const Company = styled.span`
-  font-family: ${fonts.mono};
-  color: ${colors.accentLight};
-  font-size: 0.7rem;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.12em;
-  background: ${colors.accentSoft};
-  border: 1px solid ${colors.border};
-  padding: 4px 10px;
-  border-radius: 4px;
-  display: inline-block;
-  margin-bottom: 0.8rem;
-`;
-
-const Role = styled.h3`
-  color: ${colors.white};
-  font-family: ${fonts.display};
-  font-size: 1.15rem;
-  font-weight: 600;
-  margin-bottom: 0.4rem;
-  letter-spacing: -0.02em;
-`;
-
-const Duration = styled.p`
-  color: ${colors.muted};
-  font-family: ${fonts.mono};
-  font-size: 0.75rem;
-  font-weight: 500;
-  margin-bottom: 0;
-`;
-
-const Description = styled.p`
-  color: ${colors.muted};
-  font-size: 0.92rem;
-  line-height: 1.65;
-  margin-bottom: 0;
-`;
-
+// Newest first
 const experiences = [
   {
-    role: "Software Developer",
-    type: "Full-time",
+    role: t("Software Developer", "تطوير البرمجيات"),
+    type: t("Full-time", "دوام كامل"),
     company: "Jodayn",
-    duration: "Mar 2025 – Present",
+    duration: t("Mar 2025 – Present", "مارس 2025 – حتى الآن"),
     description:
+      t(
       "Building scalable web applications using Next.js, ASP.NET Core, and TypeScript. Collaborating actively within Agile/Scrum teams to architect and ship production-ready features.",
+      "بناء تطبيقات ويب قابلة للتوسع باستخدام Next.js وASP.NET Core وTypeScript، والعمل ضمن فرق Agile/Scrum لتصميم مزايا جاهزة للإنتاج وإطلاقها."
+    ),
   },
   {
-    role: "Frontend Developer",
-    type: "Internship",
+    role: t("Frontend Developer", "تطوير الواجهات الأمامية"),
+    type: t("Internship", "تدريب"),
     company: "Jodayn",
-    duration: "Oct 2024 – Mar 2025",
+    duration: t("Oct 2024 – Mar 2025", "أكتوبر 2024 – مارس 2025"),
     description:
+      t(
       "Engineered responsive, pixel-perfect web interfaces using Next.js and Tailwind CSS. Translated UI/UX designer wireframes into production code within an iterative Agile structure.",
+      "بناء واجهات ويب متجاوبة ودقيقة باستخدام Next.js وTailwind CSS، وتحويل تصاميم UI/UX إلى كود جاهز للإنتاج ضمن دورات عمل Agile."
+    ),
   },
   {
-    role: "IT Support",
-    type: "Co-op",
-    company: "King Khaled Hospital",
-    duration: "Jun 2024 – Dec 2024",
+    role: t("IT Support", "الدعم التقني"),
+    type: t("Co-op", "تدريب تعاوني"),
+    company: t("King Khaled Hospital", "مستشفى الملك خالد"),
+    duration: t("Jun 2024 – Dec 2024", "يونيو 2024 – ديسمبر 2024"),
     description:
+      t(
       "Administered Active Directory infrastructure and efficiently troubleshooting cross-departmental hardware, software, and network bottlenecks to secure critical system uptime.",
+      "إدارة بيئة Active Directory، وحل مشاكل الأجهزة والبرامج والشبكة بين الأقسام لضمان استمرار عمل الأنظمة الحساسة."
+    ),
   },
 ];
 
-// Animation presets for sequential grid loading
-const containerVariants = {
-  hidden: { opacity: 0 },
-  visible: {
-    opacity: 1,
-    transition: {
-      staggerChildren: 0.15,
-    },
-  },
-};
+// One continent per job. `core` is the dark, guaranteed-land area the text is printed on.
+const continent = (x, y) => ({
+  at: [x, y],
+  radius: [190, 190],
+  core: [120, 118],
+  cities: [{ x, y: y - 128 }],
+});
+// Green land under daylight-blue skies, to tell it apart from the Technologies world
+const tones = { low: [12, 52, 60], rise: [20, 36, 30] };
 
-const cardVariants = {
-  hidden: { opacity: 0, y: 40 },
-  visible: {
-    opacity: 1,
-    y: 0,
-    transition: {
-      duration: 0.8,
-      ease: [0.25, 1, 0.5, 1],
-    },
-  },
+const WIDE = {
+  width: 1180,
+  height: 560,
+  ground: 64,
+  routes: true,
+  tones,
+  regions: [continent(208, 240), continent(590, 315), continent(972, 240)],
 };
+const NARROW = {
+  width: 360,
+  height: 1210,
+  maxWidth: 440,
+  ground: 62,
+  routes: true,
+  tones,
+  regions: [continent(180, 225), continent(180, 615), continent(180, 1005)],
+};
+const WIDE_MAP = inReadingOrder(WIDE);
+const NARROW_MAP = inReadingOrder(NARROW);
+const NARROW_QUERY = "(max-width: 991px)";
+
+const JobList = styled.ol`
+  margin: 0;
+  padding: 0;
+  list-style: none;
+`;
+
+/* Sizes are in em and the font in cqw, so the text keeps fitting its continent */
+const Job = styled(motion.li)`
+  position: absolute;
+  width: ${({ $width }) => $width}%;
+  margin-left: ${({ $width }) => $width / -2}%;
+  font-size: ${({ $narrow }) => ($narrow ? "4.05cqw" : "1.3cqw")};
+  text-align: center;
+  text-shadow: 0 1px 6px rgba(1, 12, 20, 0.9);
+`;
+
+const Capital = styled(CityLight)`
+  margin: -0.7em auto 0.5em;
+`;
+
+const Company = styled.p`
+  display: inline-block;
+  margin: 0 0 0.6em;
+  padding: 0.25em 0.8em;
+  border-radius: 6px;
+  background: rgba(1, 5, 16, 0.72);
+  color: ${colors.white};
+  font-size: 0.95em;
+  font-weight: 600;
+`;
+
+const Role = styled.h3`
+  margin: 0;
+  font-family: ${fonts.display};
+  font-size: 1.4em;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+  color: ${colors.white};
+`;
+
+const When = styled.p`
+  margin: 0.4em 0 0.7em;
+  font-family: ${fonts.mono};
+  font-size: 0.78em;
+  color: #a5e3ff;
+`;
+
+const Description = styled.p`
+  margin: 0;
+  font-size: 0.93em;
+  line-height: 1.5;
+  color: #d9ecf2;
+`;
 
 export default function Experience() {
-  return (
-    <Row
-      as={motion.div}
-      className="g-3"
-      variants={containerVariants}
-      initial="hidden"
-      whileInView="visible"
-      viewport={{ once: true, amount: 0.1 }}
-    >
-        {experiences.map((exp, index) => (
-          <Col key={index} lg={4} md={6} sm={12}>
-            <ExperienceCard
-              variants={cardVariants}
-              whileHover={{ y: -6, transition: { duration: 0.2 } }}
-            >
-              <CardHeader>
-                <Company>{exp.company}</Company>
-                <Role>
-                  {exp.role}
-                  <span
-                    style={{
-                      fontSize: "0.82rem",
-                      color: colors.muted,
-                      fontWeight: 400,
-                      display: "block",
-                      marginTop: "2px",
-                    }}
-                  >
-                    ({exp.type})
-                  </span>
-                </Role>
-                <Duration>{exp.duration}</Duration>
-              </CardHeader>
+  const isNarrow = useMediaQuery(NARROW_QUERY);
+  const map = isNarrow ? NARROW_MAP : WIDE_MAP;
 
-              <Description>{exp.description}</Description>
-            </ExperienceCard>
-          </Col>
-        ))}
-      </Row>
+  return (
+    <WorldMap map={map} regions={map.regions}>
+      <JobList>
+        {experiences.map((job, i) => {
+          const { cities, core } = map.regions[i];
+          return (
+            <Job
+              key={`${job.company}-${job.role}`}
+              $narrow={isNarrow}
+              $width={((core[0] * 2 + 14) / map.width) * 100}
+              style={{
+                left: `${(cities[0].x / map.width) * 100}%`,
+                top: `${(cities[0].y / map.height) * 100}%`,
+              }}
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              transition={{ duration: 0.6, delay: 1.1 + i * 0.25 }}
+            >
+              <Capital aria-hidden="true" />
+              <Company>{job.company}</Company>
+              <Role>{job.role}</Role>
+              <When>
+                {job.type} · {job.duration}
+              </When>
+              <Description>{job.description}</Description>
+            </Job>
+          );
+        })}
+      </JobList>
+    </WorldMap>
   );
 }
