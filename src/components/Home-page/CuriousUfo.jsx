@@ -14,9 +14,8 @@ const PARK_AFTER = 1.4; // below the hero he flies off sooner, so the planets ha
 const PANIC = { least: 0.22, most: 1.2 };
 const FORESIGHT = 0.14; // he sees a fast hand coming this early
 const RECOVER = 0.9;
-const SPEECH = { first: 0.05, lasts: 8, pause: 10 }; // what he says at the hero, until the visitor sets off
+const SWAP = 0.22; // the bubble closes this long before it says something else
 const WELCOME = 6; // how long he greets those who made it to the galaxy
-const LOST_AFTER = 2.5; // stopped this long halfway, the visitor is told to carry on
 const TEXT_WIDTH = 520; // the widest line of the hero text
 
 // What he says on each part of the way
@@ -83,7 +82,7 @@ const Bubble = styled.div`
 
   /* On a phone it has to fit between the two columns of planets */
   @media (max-width: 768px) and (max-aspect-ratio: 1/1) {
-    &[data-line="landed"] {
+    &:not([data-line="start"]) {
       max-width: calc(56vw - min(104px, 27.9vw, 11.5svh) - 10px);
       padding: 0.4rem 0.35rem 0.45rem;
       border-radius: 18px;
@@ -160,7 +159,7 @@ export default function CuriousUfo({ sectionRef, planetRef, textRef, behindIntro
   const { flying, pass, arrival } = useJourney();
   const [line, setLine] = useState("start");
   const speechRef = useRef(null);
-  const speech = useRef({ clock: 0, over: false, line: "start", welcomed: 0, scroll: 0, still: 0 });
+  const speech = useRef({ line: "start", swap: 0, welcomed: 0 });
   const pilotRef = useRef(null);
   const reducedMotion = useReducedMotion();
   const pointer = useRef(null); // { x, y, vx, vy, at }
@@ -218,10 +217,7 @@ export default function CuriousUfo({ sectionRef, planetRef, textRef, behindIntro
     const heroBottom = sectionRef.current.getBoundingClientRect().bottom;
     const inHero = heroBottom > innerHeight * 0.5 && pass.get() < 0.3;
     const says = speech.current;
-    says.still = window.scrollY === says.scroll ? says.still + dt : 0;
-    says.scroll = window.scrollY;
     const halfway = flying && pass.get() > 0.04 && arrival.get() < 0.93;
-    const lost = halfway && says.still > LOST_AFTER;
     if (arrival.get() < 0.5) says.welcomed = 0;
     const greeting = flying && arrival.get() >= 0.93 && says.welcomed < WELCOME;
     const area = {
@@ -246,7 +242,7 @@ export default function CuriousUfo({ sectionRef, planetRef, textRef, behindIntro
 
     const seen = pointer.current;
     const mouse = seen;
-    const patience = inHero || lost ? BORED_AFTER : PARK_AFTER;
+    const patience = inHero || halfway ? BORED_AFTER : PARK_AFTER;
     const interested = mouse && performance.now() - seen.at < patience * 1000;
 
     // Someone is reaching for him (or he is still being chased)
@@ -267,14 +263,14 @@ export default function CuriousUfo({ sectionRef, planetRef, textRef, behindIntro
     if (inHero) {
       const planet = planetRef.current.getBoundingClientRect();
       target = { x: planet.left + planet.width * 0.66, y: planet.top + planet.height * 0.62 };
-    } else if (greeting) {
-      // Under his bubble, which is in the middle of the galaxy, where no planet is
+    } else if (halfway || greeting) {
+      // He flies ahead below the galaxy while it is far away, and ends up in the middle of it, where no
+      // planet is, with his bubble above him
       const map = document.querySelector("[data-map]").getBoundingClientRect();
       const bubble = speechRef.current?.offsetHeight ?? 0;
-      target = { x: map.left + map.width / 2, y: map.top + map.height * 0.46 + bubble / 2 + 20 + width * 0.42 };
-    } else if (lost) {
-      // In front of the galaxy that is still far away
-      target = { x: innerWidth / 2, y: innerHeight * 0.76 };
+      const middle = map.top + map.height * 0.46 + bubble / 2 + 20 + width * 0.42;
+      const near = clamp((arrival.get() - 0.5) / 0.4, 0, 1);
+      target = { x: map.left + map.width / 2, y: innerHeight * 0.76 * (1 - near) + middle * near };
     } else {
       const aside = -width;
       target = { x: s.x < innerWidth / 2 ? aside : innerWidth - aside, y: clamp(s.y, area.top, innerHeight * 0.7) };
@@ -325,25 +321,21 @@ export default function CuriousUfo({ sectionRef, planetRef, textRef, behindIntro
     const shiver = s.mood === "wary" ? Math.sin(time / 18) * 1.6 : 0;
     pilot.style.transform = `translate(${s.x + shiver}px, ${s.y + bob}px) translate(-50%, -50%) rotate(${s.tilt + Math.sin(time / 900) * 2}deg)`;
 
-    // He tells the visitor where to go, now and then, until they do. Nobody chats while running away.
+    // He talks all the way to the galaxy. Nobody chats while running away.
     const box = speechRef.current;
     if (box) {
-      if (pass.get() > 0.04) says.over = true;
-      // The old words stay while the bubble shrinks away
-      const next = greeting ? "landed" : lost ? "onward" : says.line;
-      if (next !== says.line) {
+      const next = greeting ? "landed" : halfway ? "onward" : inHero ? "start" : says.line;
+      says.swap = next === says.line ? 0 : says.swap + dt;
+      if (says.swap > SWAP) {
         says.line = next;
         setLine(next);
       }
-      if (says.still === 0) says.clock = Math.min(says.clock, SPEECH.first);
       const inView = s.x > width * 0.5 && s.x < innerWidth - width * 0.5;
-      const settled = s.mood === "calm" && inView && (lost || (greeting && distance(s, target) < width) || (inHero && !says.over));
-      if (settled) says.clock += dt;
-      const talking = settled && says.clock > SPEECH.first && (says.clock - SPEECH.first) % (SPEECH.lasts + SPEECH.pause) < SPEECH.lasts;
+      const talking = s.mood === "calm" && inView && next === says.line && (inHero || halfway || greeting);
       if (greeting && talking) says.welcomed += dt;
       box.toggleAttribute("data-talking", talking);
       const half = box.offsetWidth / 2;
-      const middle = clamp(s.x + (greeting ? 0 : width * 0.2), half + 12, innerWidth - half - 12);
+      const middle = clamp(s.x + (inHero ? width * 0.2 : 0), half + 12, innerWidth - half - 12);
       const above = Math.max(76, s.y + bob - width * 0.42 - 20 - box.offsetHeight);
       box.style.transform = `translate(${middle - half}px, ${above}px)`;
       box.style.setProperty("--tail", `${clamp(s.x - middle + half, 34, half * 2 - 34)}px`);
