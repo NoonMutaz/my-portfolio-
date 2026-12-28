@@ -2,8 +2,9 @@ import styled from "styled-components";
 import { motion } from "framer-motion";
 import { colors } from "../../data/Colors-data";
 import useMediaQuery from "../../hooks/useMediaQuery";
+import GlobeMap, { Pin } from "../common/GlobeMap";
 import WorldMap, { CityLight, RegionName } from "../common/WorldMap";
-import { inReadingOrder, t } from "../../i18n";
+import { inReadingOrder, isArabic, t } from "../../i18n";
 
 // One continent per kind of achievement, one city per certificate
 const certificates = {
@@ -54,34 +55,21 @@ const WIDE = {
     },
   ],
 };
-const NARROW = {
-  width: 360,
-  height: 1330,
-  maxWidth: 440,
-  ground: 58,
-  tones,
-  labelWidth: 200,
-  regions: [
-    { id: "accreditation", name: t("Accreditation", "الاعتماد"), at: [180, 195], radius: [165, 155], cities: [{ x: 180, y: 120 }] },
-    {
-      id: "courses",
-      name: t("Courses", "الدورات"),
-      at: [180, 630],
-      radius: [168, 235],
-      cities: [{ x: 125, y: 490 }, { x: 232, y: 620 }, { x: 128, y: 750 }],
-    },
-    {
-      id: "competitions",
-      name: t("Competitions", "المسابقات"),
-      at: [180, 1110],
-      radius: [168, 185],
-      cities: [{ x: 128, y: 1010 }, { x: 230, y: 1150 }],
-    },
-  ],
-};
 const WIDE_MAP = inReadingOrder(WIDE);
-const NARROW_MAP = inReadingOrder(NARROW);
 const NARROW_QUERY = "(max-width: 991px)";
+
+// On a phone each continent is a side of a globe, so places are relative to its own middle
+const GLOBE_PLACES = {
+  accreditation: { radius: [150, 140], cities: [{ x: 0, y: -62 }] },
+  courses: { radius: [165, 155], cities: [{ x: -46, y: -108 }, { x: 46, y: -24 }, { x: -34, y: 60 }] },
+  competitions: { radius: [165, 150], cities: [{ x: -36, y: -88 }, { x: 34, y: 28 }] },
+};
+const GLOBE_SIDES = WIDE.regions.map(({ id, name }) => ({
+  id,
+  name,
+  radius: GLOBE_PLACES[id].radius,
+  cities: GLOBE_PLACES[id].cities.map(({ x, y }) => ({ x: x * (isArabic ? -1 : 1), y })),
+}));
 
 const CityList = styled.ul`
   margin: 0;
@@ -98,7 +86,19 @@ const City = styled(motion.li)`
   gap: 0.4em;
   width: ${({ $width }) => $width}%;
   margin-left: ${({ $width }) => $width / -2}%;
-  font-size: ${({ $narrow }) => ($narrow ? "3.95cqw" : "1.24cqw")};
+  font-size: 1.24cqw;
+  text-align: center;
+`;
+
+const GlobeCity = styled.div`
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.3em;
+  width: 50cqw;
+  margin-left: -25cqw;
+  font-size: 3.7cqw;
   text-align: center;
 `;
 
@@ -133,38 +133,74 @@ const Label = styled.div`
   }
 `;
 
-export default function Certificates() {
-  const isNarrow = useMediaQuery(NARROW_QUERY);
-  const map = isNarrow ? NARROW_MAP : WIDE_MAP;
-  const place = (x, y) => ({ left: `${(x / map.width) * 100}%`, top: `${(y / map.height) * 100}%` });
+const Certificate = ({ cert }) => (
+  <>
+    <Light aria-hidden="true" />
+    <Label>
+      <h4>{cert.title}</h4>
+      <p className="provider">{cert.provider}</p>
+      {cert.text && <p>{cert.text}</p>}
+      {cert.arabic && (
+        <p lang="ar" dir="rtl">
+          {cert.arabic}
+        </p>
+      )}
+    </Label>
+  </>
+);
+
+function CertificateGlobe() {
+  return (
+    <GlobeMap
+      sides={GLOBE_SIDES}
+      palette="teal"
+      ground={58}
+      tones={tones}
+      labels={{
+        label: t("Turn the planet", "لفّ الكوكب"),
+        previousLabel: t("Previous continent", "القارة السابقة"),
+        nextLabel: t("Next continent", "القارة التالية"),
+      }}
+    >
+      {({ id, name, radius, cities }) => (
+        <>
+          <Pin x={0} y={-radius[1] * 0.92}>
+            <RegionName>{name}</RegionName>
+          </Pin>
+          <ul>
+            {certificates[id].map((cert, i) => (
+              <Pin as="li" key={cert.title} x={cities[i].x} y={cities[i].y}>
+                <GlobeCity>
+                  <Certificate cert={cert} />
+                </GlobeCity>
+              </Pin>
+            ))}
+          </ul>
+        </>
+      )}
+    </GlobeMap>
+  );
+}
+
+function CertificateMap() {
+  const place = (x, y) => ({ left: `${(x / WIDE_MAP.width) * 100}%`, top: `${(y / WIDE_MAP.height) * 100}%` });
 
   return (
-    <WorldMap map={map} regions={map.regions}>
-      {map.regions.map(({ id, name, at, radius, cities }, regionIndex) => (
+    <WorldMap map={WIDE_MAP} regions={WIDE_MAP.regions}>
+      {WIDE_MAP.regions.map(({ id, name, at, radius, cities }, regionIndex) => (
         <section key={id} aria-label={name}>
           <RegionName style={place(at[0], at[1] - radius[1] * 0.8)}>{name}</RegionName>
           <CityList>
             {certificates[id].map((cert, i) => (
               <City
                 key={cert.title}
-                $narrow={isNarrow}
-                $width={((map.labelWidth + (cert.text ? 40 : 0)) / map.width) * 100}
+                $width={((WIDE_MAP.labelWidth + (cert.text ? 40 : 0)) / WIDE_MAP.width) * 100}
                 style={place(cities[i].x, cities[i].y)}
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
                 transition={{ duration: 0.5, delay: 1.1 + regionIndex * 0.2 + i * 0.14 }}
               >
-                <Light aria-hidden="true" />
-                <Label>
-                  <h4>{cert.title}</h4>
-                  <p className="provider">{cert.provider}</p>
-                  {cert.text && <p>{cert.text}</p>}
-                  {cert.arabic && (
-                    <p lang="ar" dir="rtl">
-                      {cert.arabic}
-                    </p>
-                  )}
-                </Label>
+                <Certificate cert={cert} />
               </City>
             ))}
           </CityList>
@@ -172,4 +208,8 @@ export default function Certificates() {
       ))}
     </WorldMap>
   );
+}
+
+export default function Certificates() {
+  return useMediaQuery(NARROW_QUERY) ? <CertificateGlobe /> : <CertificateMap />;
 }

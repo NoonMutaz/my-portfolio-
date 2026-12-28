@@ -256,6 +256,8 @@ export default function Intro({ titleRef, onReveal, onWritten, onEnd }) {
     let revealed = false;
     let finished = false;
 
+    // It ends on the hero, also after reloading further down
+    window.scrollTo({ top: 0, behavior: "instant" });
     root.inert = true;
     html.style.overflow = "hidden";
 
@@ -299,7 +301,10 @@ export default function Intro({ titleRef, onReveal, onWritten, onEnd }) {
       frame = requestAnimationFrame(step);
       time += last ? Math.min(50, now - last) / 1000 : 0;
       last = now;
-      if (!writers && time > WRITING - 0.35 && (fontReady || time > WRITING - 0.05)) writers = createWriters(titleRef.current);
+      if (!writers && time > WRITING - 0.35 && (fontReady || time > WRITING - 0.05)) {
+        window.scrollTo({ top: 0, behavior: "instant" });
+        writers = createWriters(titleRef.current);
+      }
       ctx.clearRect(0, 0, w, h);
       ctx.globalCompositeOperation = "lighter";
       drawSky(ctx, sky, time, w, h);

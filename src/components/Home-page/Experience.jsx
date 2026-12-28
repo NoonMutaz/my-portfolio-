@@ -2,6 +2,7 @@ import styled from "styled-components";
 import { motion } from "framer-motion";
 import { colors, fonts } from "../../data/Colors-data";
 import useMediaQuery from "../../hooks/useMediaQuery";
+import GlobeMap, { Pin } from "../common/GlobeMap";
 import WorldMap, { CityLight } from "../common/WorldMap";
 import { inReadingOrder, t } from "../../i18n";
 
@@ -60,18 +61,18 @@ const WIDE = {
   tones,
   regions: [continent(208, 240), continent(590, 315), continent(972, 240)],
 };
-const NARROW = {
-  width: 360,
-  height: 1210,
-  maxWidth: 440,
-  ground: 62,
-  routes: true,
-  tones,
-  regions: [continent(180, 225), continent(180, 615), continent(180, 1005)],
-};
 const WIDE_MAP = inReadingOrder(WIDE);
-const NARROW_MAP = inReadingOrder(NARROW);
 const NARROW_QUERY = "(max-width: 991px)";
+
+// On a phone each job is a side of a globe
+const GLOBE_SIDES = experiences.map((job) => ({
+  id: job.role,
+  name: job.role,
+  job,
+  radius: [165, 160],
+  core: [118, 118],
+  cities: [{ x: 0, y: -128 }],
+}));
 
 const JobList = styled.ol`
   margin: 0;
@@ -84,7 +85,16 @@ const Job = styled(motion.li)`
   position: absolute;
   width: ${({ $width }) => $width}%;
   margin-left: ${({ $width }) => $width / -2}%;
-  font-size: ${({ $narrow }) => ($narrow ? "4.05cqw" : "1.3cqw")};
+  font-size: 1.3cqw;
+  text-align: center;
+  text-shadow: 0 1px 6px rgba(1, 12, 20, 0.9);
+`;
+
+const GlobeJob = styled.div`
+  position: absolute;
+  width: 70cqw;
+  margin-left: -35cqw;
+  font-size: 4.05cqw;
   text-align: center;
   text-shadow: 0 1px 6px rgba(1, 12, 20, 0.9);
 `;
@@ -128,39 +138,70 @@ const Description = styled.p`
   color: #d9ecf2;
 `;
 
-export default function Experience() {
-  const isNarrow = useMediaQuery(NARROW_QUERY);
-  const map = isNarrow ? NARROW_MAP : WIDE_MAP;
+const JobText = ({ job }) => (
+  <>
+    <Capital aria-hidden="true" />
+    <Company>{job.company}</Company>
+    <Role>{job.role}</Role>
+    <When>
+      {job.type} · {job.duration}
+    </When>
+    <Description>{job.description}</Description>
+  </>
+);
 
+function JobGlobe() {
   return (
-    <WorldMap map={map} regions={map.regions}>
+    <GlobeMap
+      sides={GLOBE_SIDES}
+      palette="sky"
+      ground={62}
+      tones={tones}
+      routes
+      labels={{
+        label: t("Turn the planet", "لفّ الكوكب"),
+        previousLabel: t("Previous job", "الخبرة السابقة"),
+        nextLabel: t("Next job", "الخبرة التالية"),
+      }}
+    >
+      {({ job, cities }) => (
+        <Pin x={cities[0].x} y={cities[0].y} flat>
+          <GlobeJob>
+            <JobText job={job} />
+          </GlobeJob>
+        </Pin>
+      )}
+    </GlobeMap>
+  );
+}
+
+function JobMap() {
+  return (
+    <WorldMap map={WIDE_MAP} regions={WIDE_MAP.regions}>
       <JobList>
         {experiences.map((job, i) => {
-          const { cities, core } = map.regions[i];
+          const { cities, core } = WIDE_MAP.regions[i];
           return (
             <Job
               key={`${job.company}-${job.role}`}
-              $narrow={isNarrow}
-              $width={((core[0] * 2 + 14) / map.width) * 100}
+              $width={((core[0] * 2 + 14) / WIDE_MAP.width) * 100}
               style={{
-                left: `${(cities[0].x / map.width) * 100}%`,
-                top: `${(cities[0].y / map.height) * 100}%`,
+                left: `${(cities[0].x / WIDE_MAP.width) * 100}%`,
+                top: `${(cities[0].y / WIDE_MAP.height) * 100}%`,
               }}
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               transition={{ duration: 0.6, delay: 1.1 + i * 0.25 }}
             >
-              <Capital aria-hidden="true" />
-              <Company>{job.company}</Company>
-              <Role>{job.role}</Role>
-              <When>
-                {job.type} · {job.duration}
-              </When>
-              <Description>{job.description}</Description>
+              <JobText job={job} />
             </Job>
           );
         })}
       </JobList>
     </WorldMap>
   );
+}
+
+export default function Experience() {
+  return useMediaQuery(NARROW_QUERY) ? <JobGlobe /> : <JobMap />;
 }

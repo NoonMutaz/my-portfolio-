@@ -3,10 +3,10 @@ import styled from "styled-components";
 import {
   motion,
   useReducedMotion,
-  useScroll,
   useSpring,
   useTransform,
 } from "framer-motion";
+import { useJourney } from "./Journey";
 import PlanetSurface from "../common/PlanetSurface";
 import { CANVAS_SCALE, createPlanetRenderer } from "../common/planetRenderer";
 
@@ -14,7 +14,7 @@ const DAY = 150; // seconds per turn
 const START = 0.12; // the side it shows first
 const MAX_PIXELS = 1200;
 
-const Stage = styled(motion.div)`
+const Stage = styled.div`
   position: relative;
   flex: none;
   width: min(68vh, 45vw, 680px);
@@ -58,10 +58,7 @@ export default function HeroScene({ stageRef, started }) {
   const planetX = useTransform(pointerX, (v) => v * -22);
   const planetY = useTransform(pointerY, (v) => v * -16);
 
-  // Scrolling away leaves the planet behind
-  const { scrollY } = useScroll();
-  const sink = useTransform(scrollY, [0, 800], [0, 150]);
-  const shrink = useTransform(scrollY, [0, 800], [1, 0.72]);
+  const { pass } = useJourney();
 
   useEffect(() => {
     if (reducedMotion || !window.matchMedia("(hover: hover)").matches) return undefined;
@@ -93,7 +90,8 @@ export default function HeroScene({ stageRef, started }) {
       frame = requestAnimationFrame(step);
       turn += Math.min(100, last ? now - last : 0) / (DAY * 1000);
       last = now;
-      draw();
+      // Nothing to see once the visitor has flown past it
+      if (pass.get() < 0.98) draw();
     };
     const fit = () => {
       const size = Math.min(MAX_PIXELS, Math.round(canvas.clientWidth * Math.min(window.devicePixelRatio, 1.75)));
@@ -121,14 +119,10 @@ export default function HeroScene({ stageRef, started }) {
       canvas.removeEventListener("webglcontextlost", giveUp);
       renderer.dispose();
     };
-  }, [reducedMotion, pointerX, pointerY]);
+  }, [reducedMotion, pointerX, pointerY, pass]);
 
   return (
-    <Stage
-      ref={stageRef}
-      aria-hidden="true"
-      style={reducedMotion ? undefined : { y: sink, scale: shrink }}
-    >
+    <Stage ref={stageRef} aria-hidden="true">
       <Layer
         style={{ x: planetX, y: planetY }}
         initial={reducedMotion ? false : { opacity: 0, scale: 0.55 }}

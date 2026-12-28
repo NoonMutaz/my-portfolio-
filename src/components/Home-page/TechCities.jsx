@@ -1,11 +1,11 @@
-import { useMemo } from "react";
 import styled from "styled-components";
 import { motion } from "framer-motion";
 import { frameworks } from "../../data/Frameworks-data";
 import { colors } from "../../data/Colors-data";
 import useMediaQuery from "../../hooks/useMediaQuery";
+import GlobeMap, { Pin } from "../common/GlobeMap";
 import WorldMap, { RegionName } from "../common/WorldMap";
-import { inReadingOrder, t } from "../../i18n";
+import { inReadingOrder, isArabic, t } from "../../i18n";
 
 // Continents as ellipses in map units: centre, radii and how many cities fit in a row.
 // `region` in Frameworks-data decides which continent a technology lives on.
@@ -21,21 +21,11 @@ const WIDE = {
     { id: "mobile", name: t("Mobile", "تطبيقات الجوال"), at: [968, 585], radius: [140, 105], perRow: 2 },
   ],
 };
-const NARROW = {
-  width: 360,
-  height: 1530,
-  ground: 62,
-  regions: [
-    { id: "frontend", name: t("Frontend", "الواجهات الأمامية"), at: [180, 165], radius: [172, 150], perRow: 2 },
-    { id: "backend", name: t("Backend & APIs", "الخوادم وواجهات API"), at: [180, 510], radius: [172, 160], perRow: 2 },
-    { id: "tools", name: t("Tools & Delivery", "الأدوات والتسليم"), at: [180, 830], radius: [172, 120], perRow: 2 },
-    { id: "devops", name: "DevOps", at: [180, 1150], radius: [172, 160], perRow: 2 },
-    { id: "mobile", name: t("Mobile", "تطبيقات الجوال"), at: [180, 1420], radius: [165, 80], perRow: 2 },
-  ],
-};
 const WIDE_MAP = inReadingOrder(WIDE);
-const NARROW_MAP = inReadingOrder(NARROW);
 const NARROW_QUERY = "(max-width: 768px)";
+
+// On a phone each continent is a side of a globe, so places are relative to its own middle
+const GLOBE_RADIUS = { frontend: [160, 145], backend: [165, 155], tools: [160, 120], devops: [165, 155], mobile: [150, 105] };
 
 const CityList = styled.ul`
   margin: 0;
@@ -124,19 +114,60 @@ function placeCities({ regions }) {
   });
 }
 
-/** The tech stack as a night map: one continent per area, one city per technology. */
-export default function TechCities() {
-  const map = useMediaQuery(NARROW_QUERY) ? NARROW_MAP : WIDE_MAP;
-  const regions = useMemo(() => placeCities(map), [map]);
+const WIDE_REGIONS = placeCities(WIDE_MAP);
+const GLOBE_SIDES = placeCities({
+  regions: WIDE.regions.map((region) => ({ ...region, at: [0, 0], radius: GLOBE_RADIUS[region.id] })),
+}).map((side) => ({ ...side, cities: side.cities.map((city) => ({ ...city, x: city.x * (isArabic ? -1 : 1) })) }));
 
+const CityLink = ({ city }) => (
+  <City href={city.link} target="_blank" rel="noopener noreferrer">
+    <Light aria-hidden="true" />
+    <CityName>
+      {city.image && <img src={city.image} alt="" />}
+      {city.name}
+    </CityName>
+  </City>
+);
+
+function TechGlobe() {
+  return (
+    <GlobeMap
+      sides={GLOBE_SIDES}
+      palette="indigo"
+      ground={62}
+      labels={{
+        label: t("Turn the planet", "لفّ الكوكب"),
+        previousLabel: t("Previous continent", "القارة السابقة"),
+        nextLabel: t("Next continent", "القارة التالية"),
+      }}
+    >
+      {({ name, radius, cities }) => (
+        <>
+          <Pin x={0} y={-radius[1] * 0.88}>
+            <RegionName>{name}</RegionName>
+          </Pin>
+          <ul>
+            {cities.map((city) => (
+              <Pin as="li" key={city.name} x={city.x} y={city.y}>
+                <CityLink city={city} />
+              </Pin>
+            ))}
+          </ul>
+        </>
+      )}
+    </GlobeMap>
+  );
+}
+
+function TechMap() {
   const place = (x, y) => ({
-    left: `${(x / map.width) * 100}%`,
-    top: `${(y / map.height) * 100}%`,
+    left: `${(x / WIDE_MAP.width) * 100}%`,
+    top: `${(y / WIDE_MAP.height) * 100}%`,
   });
 
   return (
-    <WorldMap map={map} regions={regions}>
-      {regions.map(({ id, name, at, radius, cities }, regionIndex) => (
+    <WorldMap map={WIDE_MAP} regions={WIDE_REGIONS}>
+      {WIDE_REGIONS.map(({ id, name, at, radius, cities }, regionIndex) => (
         <section key={id} aria-label={name}>
           <RegionName style={place(at[0], at[1] - radius[1] * 0.79)}>{name}</RegionName>
           <CityList>
@@ -148,13 +179,7 @@ export default function TechCities() {
                 animate={{ opacity: 1 }}
                 transition={{ duration: 0.5, delay: 1.1 + regionIndex * 0.18 + i * 0.09 }}
               >
-                <City href={city.link} target="_blank" rel="noopener noreferrer">
-                  <Light aria-hidden="true" />
-                  <CityName>
-                    {city.image && <img src={city.image} alt="" />}
-                    {city.name}
-                  </CityName>
-                </City>
+                <CityLink city={city} />
               </CitySpot>
             ))}
           </CityList>
@@ -162,4 +187,9 @@ export default function TechCities() {
       ))}
     </WorldMap>
   );
+}
+
+/** The tech stack as a night map: one continent per area, one city per technology. */
+export default function TechCities() {
+  return useMediaQuery(NARROW_QUERY) ? <TechGlobe /> : <TechMap />;
 }

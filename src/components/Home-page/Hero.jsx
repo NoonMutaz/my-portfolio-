@@ -1,8 +1,9 @@
 import { useCallback, useRef, useState } from "react";
 import styled from "styled-components";
 import { Container } from "react-bootstrap";
-import { motion } from "framer-motion";
-import { FaPhone, FaEnvelope, FaLinkedin, FaGithub, FaArrowLeft, FaArrowRight } from "react-icons/fa";
+import { motion, useTransform } from "framer-motion";
+import { useJourney } from "./Journey";
+import { FaPhone, FaEnvelope, FaLinkedin, FaGithub, FaArrowLeft, FaArrowRight, FaChevronDown } from "react-icons/fa";
 import { colors, fonts, gradients, ease } from "../../data/Colors-data";
 import StarText from "../common/StarText";
 import HeroScene from "./HeroScene";
@@ -17,9 +18,50 @@ const HeroSection = styled.section`
   align-items: center;
   padding: clamp(2rem, 5vw, 4rem) 0;
   position: relative;
-  scroll-margin-top: 88px;
   /* The orbits may reach past the sides, and the glow past the bottom */
   overflow-x: clip;
+
+  /* Room for the line that invites to take off */
+  [data-flying] & {
+    padding-bottom: 5.25rem;
+  }
+`;
+
+/* The hero fills the window, so this says there is more ahead. It goes as soon as the flight begins. */
+const TakeOff = styled(motion.button)`
+  position: absolute;
+  inset-inline: 0;
+  bottom: 0.9rem;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.35rem;
+  width: fit-content;
+  margin-inline: auto;
+  padding: 0.4rem 1rem;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: #d5ecff;
+  font-size: ${t("0.88rem", "0.95rem")};
+  font-weight: 600;
+  text-shadow: 0 0 10px #010510, 0 1px 4px #010510;
+
+  svg {
+    color: ${colors.accentLight};
+    animation: take-off 2.2s ease-in-out infinite;
+  }
+
+  @keyframes take-off {
+    0%, 100% { transform: translateY(-2px); opacity: 0.6; }
+    50% { transform: translateY(4px); opacity: 1; }
+  }
+`;
+
+/* Everything here grows and drifts apart as the visitor flies past it */
+const Passing = styled(motion.div)`
+  width: 100%;
 `;
 
 const Grid = styled.div`
@@ -219,8 +261,16 @@ export default function Hero() {
   const planetRef = useRef(null);
   const textRef = useRef(null);
 
+  const { flying, pass, flyToGalaxy } = useJourney();
+  const hintOpacity = useTransform(pass, [0, 0.12], [1, 0]);
+  const hintVisibility = useTransform(pass, (v) => (v < 0.12 ? "visible" : "hidden"));
+  const scale = useTransform(pass, (v) => 1 / (1 - 0.74 * v));
+  const opacity = useTransform(pass, [0.3, 0.95], [1, 0]);
+  const visibility = useTransform(pass, (v) => (v < 0.98 ? "visible" : "hidden"));
+
   return (
-    <HeroSection id="home" ref={sectionRef}>
+    <HeroSection ref={sectionRef}>
+      <Passing style={flying ? { scale, opacity, visibility } : undefined}>
       <Container>
         <Grid>
           <Content
@@ -303,7 +353,22 @@ export default function Hero() {
           </Visual>
         </Grid>
       </Container>
-      {started && <CuriousUfo sectionRef={sectionRef} planetRef={planetRef} textRef={textRef} />}
+      </Passing>
+      {flying && started && (
+        <motion.div style={{ opacity: hintOpacity, visibility: hintVisibility }}>
+          <TakeOff
+            type="button"
+            onClick={flyToGalaxy}
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            transition={{ duration: 0.8, delay: playIntro ? 2 : 1 }}
+          >
+            {t("Scroll to fly through space", "انزل وانطلق في الفضاء")}
+            <FaChevronDown size={14} aria-hidden="true" />
+          </TakeOff>
+        </motion.div>
+      )}
+      {started && <CuriousUfo sectionRef={sectionRef} planetRef={planetRef} textRef={textRef} behindIntro={introOnScreen} />}
       {introOnScreen && <Intro titleRef={titleRef} onReveal={start} onWritten={finishName} onEnd={endIntro} />}
     </HeroSection>
   );

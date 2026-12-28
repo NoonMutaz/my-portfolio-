@@ -1,9 +1,10 @@
 import { useRef, useState } from "react";
 import styled from "styled-components";
 import { motion, useReducedMotion } from "framer-motion";
-import { FaChevronLeft, FaChevronRight, FaExternalLinkAlt, FaGithub } from "react-icons/fa";
+import { FaExternalLinkAlt, FaGithub } from "react-icons/fa";
 import { colors, fonts } from "../../data/Colors-data";
 import { projects } from "../../data/Projects-data";
+import Pager from "../common/Pager";
 import { t } from "../../i18n";
 
 const Console = styled.div`
@@ -142,75 +143,14 @@ const MissionName = styled.span`
   line-height: 1.25;
 `;
 
-/* On a phone: where you are, and buttons that name what comes next */
-const Pager = styled.div`
+/* Takes over from the list of missions on a phone */
+const PhonePager = styled(Pager)`
   grid-area: missions;
   display: none;
-  align-items: stretch;
-  gap: 0.6rem;
 
   @media (max-width: 720px) {
     display: flex;
   }
-`;
-
-const PagerButton = styled.button`
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.75rem;
-  min-width: 48px;
-  /* Room for a name on two lines, so nothing jumps between projects */
-  min-height: 74px;
-  padding: 0.5rem 0.8rem;
-  border-radius: 10px;
-  border: 1px solid ${colors.borderHover};
-  background: rgba(14, 165, 233, 0.12);
-  color: ${colors.white};
-  text-align: start;
-  transition: background 0.2s ease;
-
-  svg {
-    flex: none;
-    color: ${colors.accentLight};
-  }
-
-  &:active {
-    background: rgba(14, 165, 233, 0.4);
-  }
-`;
-
-const NextButton = styled(PagerButton)`
-  flex: 1;
-  min-width: 0;
-  justify-content: space-between;
-  background: linear-gradient(100deg, rgba(14, 165, 233, 0.4), rgba(14, 165, 233, 0.16));
-
-  > span {
-    display: flex;
-    flex-direction: column;
-    min-width: 0;
-  }
-
-  small {
-    font-size: 0.76rem;
-    color: ${colors.accentLight};
-  }
-
-  ${MissionName} {
-    font-size: 0.92rem;
-  }
-`;
-
-const Position = styled.span`
-  align-self: center;
-  flex: none;
-  min-width: 3rem;
-  text-align: center;
-  font-family: ${fonts.display};
-  font-weight: 700;
-  color: ${colors.white};
-  white-space: nowrap;
 `;
 
 const Info = styled(motion.div)`
@@ -284,9 +224,6 @@ const LaunchLink = styled.a`
   }
 `;
 
-const PreviousIcon = t(FaChevronLeft, FaChevronRight);
-const NextIcon = t(FaChevronRight, FaChevronLeft);
-
 const isVideo = (src) => /\.(mp4|webm|ogg)$/.test(src ?? "");
 const missionCode = (index) => `${t("MISSION", "مهمة")} ${String(index + 1).padStart(2, "0")}`;
 
@@ -295,9 +232,6 @@ export default function Projects() {
   const preloaded = useRef(false);
   const reducedMotion = useReducedMotion();
   const project = projects[selected];
-  // Goes round, so neither button ever runs out
-  const previous = (selected + projects.length - 1) % projects.length;
-  const next = (selected + 1) % projects.length;
   const isRepo = project.link.includes("github.com");
 
   // Fetch the other screenshots once the visitor shows interest, so switching is instant
@@ -343,26 +277,15 @@ export default function Projects() {
         ))}
       </Missions>
 
-      <Pager role="group" aria-label={t("Browse projects", "تنقّل بين المشاريع")}>
-        <PagerButton
-          type="button"
-          aria-label={`${t("Previous project:", "المشروع السابق:")} ${projects[previous].title}`}
-          aria-controls="mission-screen mission-info"
-          onClick={() => setSelected(previous)}
-        >
-          <PreviousIcon />
-        </PagerButton>
-        <Position aria-live="polite">
-          {selected + 1} {t("of", "من")} {projects.length}
-        </Position>
-        <NextButton type="button" aria-controls="mission-screen mission-info" onClick={() => setSelected(next)}>
-          <span>
-            <small>{t("Next project", "المشروع التالي")}</small>
-            <MissionName>{projects[next].title}</MissionName>
-          </span>
-          <NextIcon />
-        </NextButton>
-      </Pager>
+      <PhonePager
+        names={projects.map(({ title }) => title)}
+        selected={selected}
+        onTurn={(by) => setSelected((selected + by + projects.length) % projects.length)}
+        label={t("Browse projects", "تنقّل بين المشاريع")}
+        previousLabel={t("Previous project", "المشروع السابق")}
+        nextLabel={t("Next project", "المشروع التالي")}
+        controls="mission-screen mission-info"
+      />
 
       <Info
         id="mission-info"

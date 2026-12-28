@@ -34,6 +34,14 @@ const Button = styled(motion.button)`
     bottom: 1.25rem;
     inset-inline-end: 1.25rem;
   }
+
+  /* On a phone the corners belong to the planets' names, so it sits between the two columns */
+  @media (max-width: 768px) {
+    inset-inline: 0;
+    margin-inline: auto;
+    width: 38px;
+    height: 38px;
+  }
 `;
 
 export default function BackToTop() {

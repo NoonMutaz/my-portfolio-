@@ -1,5 +1,5 @@
 // Paints random night-time worlds. A map is
-//   { width, height, ground, tones?, routes? }   in map units,
+//   { width, height, ground, tones?, routes?, density? }   in map units,
 // and its regions are ellipses
 //   { at, radius, cities: [{ x, y }], core?: [halfWidth, halfHeight] }.
 // `ground` is how far the guaranteed land reaches around a city or text core.
@@ -154,9 +154,7 @@ function paintLights(ctx, regions, land, underText) {
 
 /** Paints the world bit by bit, a few milliseconds per frame. */
 export function paintWorld(canvas, map, regions, onDone) {
-  const { width, height, tones = NIGHT, routes } = map;
-  // Phones show the small map at a high pixel density
-  const density = width < 600 ? 2 : 1.25;
+  const { width, height, tones = NIGHT, routes, density = 1.25 } = map;
   const w = Math.round(width * density);
   const h = Math.round(height * density);
   canvas.width = w;

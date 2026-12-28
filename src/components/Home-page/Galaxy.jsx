@@ -7,10 +7,6 @@ import {
   MotionConfig,
   motion,
   useIsPresent,
-  useMotionValue,
-  useReducedMotion,
-  useScroll,
-  useSpring,
   useTransform,
 } from "framer-motion";
 import { FaArrowLeft, FaArrowRight } from "react-icons/fa";
@@ -26,12 +22,16 @@ import TechCities from "./TechCities";
 import Projects from "./Projects";
 import Contact from "./Contact";
 import FlagScene, { flagLayout } from "./FlagScene";
+import { useJourney } from "./Journey";
 import { isArabic, t } from "../../i18n";
 
 // Everything circles the galaxy's core on one oval, in % of the map: wide on desktop, tall on a phone.
 // `square` below 1 widens the ends of the oval, which gives a phone two tidy columns.
 const ORBIT = { center: 50, middle: 46, rx: 34, ry: 35, square: 1 };
-const ORBIT_MOBILE = { center: 50, middle: 46, rx: 28, ry: 37, square: 0.4 };
+const ORBIT_MOBILE = { center: 50, middle: 46, rx: 28, ry: 40, square: 0.4 };
+
+// Where the tall oval is used. A phone on its side is wide, so it gets the other one.
+const TALL = "(max-width: 768px) and (max-aspect-ratio: 1/1)";
 
 const onOrbit = ({ center, middle, rx, ry, square }, degrees) => {
   const rad = (degrees * Math.PI) / 180;
@@ -145,8 +145,20 @@ const SkyMap = styled.div`
   /* Together with its heading it fits in one screen */
   height: clamp(540px, calc(100vh - 235px), 760px);
 
-  @media (max-width: 768px) {
+  @media ${TALL} {
     height: 760px;
+  }
+
+  /* While flying, the navbar, the heading and the map share one window */
+  [data-flying] & {
+    height: clamp(420px, calc(100vh - 185px), 760px);
+    height: clamp(420px, calc(100svh - 185px), 760px);
+
+    /* The heading is a single line here */
+    @media (max-height: 600px) {
+      height: calc(100vh - 124px);
+      height: calc(100svh - 124px);
+    }
   }
 `;
 
@@ -193,7 +205,7 @@ const OrbitLine = styled(motion.svg)`
     vector-effect: non-scaling-stroke;
   }
 
-  @media (max-width: 768px) {
+  @media ${TALL} {
     path { display: ${({ $mobile }) => ($mobile ? "inline" : "none")}; }
   }
 `;
@@ -233,13 +245,22 @@ const PlanetButton = styled.button`
   background: none;
   color: ${colors.white};
   border-radius: 16px;
+
+  /* Low laptop windows */
+  [data-flying] & {
+    --size: min(${({ $size }) => `${$size}px, ${($size / 11).toFixed(1)}vw, ${($size / 8.6).toFixed(1)}svh`});
+  }
   /* Only the planet itself reacts, not the empty spot it is still flying to */
   pointer-events: none;
 
-  @media (max-width: 768px) {
+  @media ${TALL} {
     --size: min(${({ $size }) => `${Math.round($size * 0.72)}px, ${($size / 5.2).toFixed(1)}vw`});
     left: ${({ $atMobile }) => $atMobile[0]}%;
     top: ${({ $atMobile }) => $atMobile[1]}%;
+
+    [data-flying] & {
+      --size: min(${({ $size }) => `${Math.round($size * 0.72)}px, ${($size / 5.2).toFixed(1)}vw, ${($size / 12.6).toFixed(1)}svh`});
+    }
   }
 `;
 
@@ -287,6 +308,21 @@ const Label = styled.span`
 
   /* Keeps the text readable on the bright parts of the galaxy */
   text-shadow: 0 0 6px #01040d, 0 0 14px #01040d, 0 1px 3px #01040d;
+
+  @media (max-height: 600px) {
+    [data-flying] & {
+      margin-top: 0.4rem;
+      font-size: 1rem;
+    }
+  }
+
+  white-space: nowrap;
+
+  @media (max-width: 340px) {
+    [data-flying] & {
+      font-size: 0.88rem;
+    }
+  }
 `;
 
 const Hint = styled.span`
@@ -295,6 +331,13 @@ const Hint = styled.span`
   text-shadow: 0 2px 10px #000;
 
   text-shadow: 0 0 5px #01040d, 0 0 10px #01040d, 0 1px 3px #01040d;
+
+  /* Three planets above each other leave no room for it on a short phone */
+  @media (max-height: 480px), ${TALL} and (max-height: 740px) {
+    [data-flying] & {
+      display: none;
+    }
+  }
 `;
 
 const Overlay = styled(motion.div)`
@@ -422,6 +465,23 @@ function inOrbit() {
   };
 }
 
+// On small screens the planet itself becomes the globe in the panel, so it lands exactly there.
+// Measured without the panel's entrance animation, which is still running.
+function atGlobe(globe) {
+  let x = globe.offsetWidth / 2;
+  let y = globe.offsetHeight / 2;
+  for (let el = globe; el && !("scroller" in el.dataset); el = el.offsetParent) {
+    x += el.offsetLeft;
+    y += el.offsetTop;
+  }
+  return {
+    x: x - CLOSEUP / 2,
+    y: y - CLOSEUP / 2,
+    scale: (globe.offsetWidth * Number(globe.dataset.globe)) / CLOSEUP,
+    rotate: 0,
+  };
+}
+
 // Right in front of the craft's hatch, which sits in the middle of the window
 function atHatch({ hatch, zoom }) {
   const { innerWidth: w, innerHeight: h } = window;
@@ -475,11 +535,33 @@ function atFlag({ planet }) {
 
 function PlanetView({ planet, getBall, onClose }) {
   const backRef = useRef(null);
+  const scrollerRef = useRef(null);
+  const closeUpRef = useRef(null);
+  const [globe, setGlobe] = useState(null);
   const [, redraw] = useReducer((n) => n + 1, 0);
   // Re-renders on close, so the planet flies back to where its spot on the map is now
   const isPresent = useIsPresent();
   const { Content } = planet;
   const flag = planet.inhabited ? flagLayout() : null;
+
+  // Whether there is a globe depends on the size of the window, just like where it is
+  useLayoutEffect(() => {
+    const measure = () => {
+      const el = scrollerRef.current?.querySelector("[data-globe]");
+      setGlobe(el ? atGlobe(el) : null);
+    };
+    measure();
+    if (!scrollerRef.current) return undefined;
+    const observer = new ResizeObserver(measure);
+    observer.observe(scrollerRef.current);
+    observer.observe(scrollerRef.current.firstElementChild);
+    return () => observer.disconnect();
+  }, []);
+
+  // The planet behind the globe follows when the panel scrolls
+  const followScroll = (e) => {
+    if (globe) closeUpRef.current.style.marginTop = `${-e.currentTarget.scrollTop}px`;
+  };
 
   // The camera position depends on the window size
   useEffect(() => {
@@ -519,15 +601,17 @@ function PlanetView({ planet, getBall, onClose }) {
       aria-modal="true"
       aria-labelledby="planet-title"
       initial={{ backgroundColor: "rgba(1, 5, 16, 0)" }}
-      animate={{ backgroundColor: "rgba(1, 5, 16, 0.97)" }}
+      // Around a globe there is empty space, where the page would show through
+      animate={{ backgroundColor: `rgba(1, 5, 16, ${globe ? 1 : 0.97})` }}
       exit={{ backgroundColor: "rgba(1, 5, 16, 0)" }}
       transition={{ duration: 0.8 }}
     >
       <CloseUp
+        ref={closeUpRef}
         $glow={planetPalettes[planet.palette]?.[0]}
         $leaving={!isPresent}
         initial={onMap(getBall())}
-        animate={flag ? atFlag(flag) : planet.craft ? atHatch(planet.craft) : inOrbit()}
+        animate={flag ? atFlag(flag) : planet.craft ? atHatch(planet.craft) : globe ?? inOrbit()}
         exit={{ ...onMap(getBall()), transition: { ...FLIGHT, duration: 0.85 } }}
         transition={FLIGHT}
       >
@@ -560,13 +644,15 @@ function PlanetView({ planet, getBall, onClose }) {
         </>
       ) : (
         <>
-          <Dusk
-            $deep={Boolean(planet.craft)}
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1, transition: { delay: planet.craft ? 1 : 0.5, duration: 0.8 } }}
-            exit={{ opacity: 0, transition: { duration: 0.3 } }}
-          />
-          <Scroller>
+          {!globe && (
+            <Dusk
+              $deep={Boolean(planet.craft)}
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1, transition: { delay: planet.craft ? 1 : 0.5, duration: 0.8 } }}
+              exit={{ opacity: 0, transition: { duration: 0.3 } }}
+            />
+          )}
+          <Scroller ref={scrollerRef} data-scroller onScroll={followScroll}>
             <Container
               as={motion.div}
               variants={planet.craft ? UNFOLDING : RISING}
@@ -603,60 +689,25 @@ const closePlanet = () => {
 };
 
 // How many times further away than its place on the map everything starts
-const FAR = 8;
+const FAR = 11;
 // Each planet arrives a little after the one before it
 const LAG = 0.05;
-
-/** 0 while the galaxy is far ahead, 1 once the visitor has scrolled right up to it. */
-function useArrival(mapRef) {
-  const { scrollY } = useScroll();
-  const progress = useMotionValue(0);
-
-  useLayoutEffect(() => {
-    let from = 0;
-    let to = 1;
-    const update = () => progress.set(Math.min(1, Math.max(0, (window.scrollY - from) / (to - from))));
-    const measure = () => {
-      const view = window.innerHeight;
-      const { top, height } = mapRef.current.getBoundingClientRect();
-      const start = top + window.scrollY;
-      const furthest = document.documentElement.scrollHeight - view;
-      // Everything is in place when the map is, or at the end of the page on very tall screens
-      to = Math.max(1, Math.min(start - Math.max(210, view * 0.24), furthest - 4));
-      // The core of the galaxy is just below the edge of the view
-      from = Math.min(start + (height * ORBIT.middle) / 100 - view - 40, to - view * 0.35);
-      update();
-    };
-    measure();
-    const observer = new ResizeObserver(measure);
-    observer.observe(document.body);
-    window.addEventListener("resize", measure);
-    const stop = scrollY.on("change", update);
-    return () => {
-      observer.disconnect();
-      window.removeEventListener("resize", measure);
-      stop();
-    };
-  }, [mapRef, progress, scrollY]);
-
-  return useSpring(progress, { stiffness: 80, damping: 20, mass: 0.6 });
-}
 
 /** Distance left to fly, from `far` down to 1. It slows down on the last stretch. */
 const distance = (arrival, far) => 1 + (far - 1) * Math.max(0, 1 - arrival) ** 1.4;
 
 /** A planet on the map. It flies in from the galaxy's core as the visitor scrolls, growing as it gets close. */
-function Planet({ planet, order, arrival, hidden, spinning, ballRef }) {
+function Planet({ planet, order, hidden, spinning, ballRef }) {
   const buttonRef = useRef(null);
   const toCore = useRef({ x: 0, y: 0 });
-  const reducedMotion = useReducedMotion();
+  const { flying, arrival, flyToGalaxy } = useJourney();
 
   const near = useTransform(arrival, (v) => Math.min(1, Math.max(0, v * (1 + LAG * PLANETS.length) - LAG * order)));
   // Real perspective: size and distance from the core both shrink with how far away it is
   const scale = useTransform(near, (v) => 1 / distance(v, FAR));
   const x = useTransform(scale, (v) => toCore.current.x * (1 - v));
   const y = useTransform(scale, (v) => toCore.current.y * (1 - v));
-  const opacity = useTransform(near, [0, 0.2], [0, 1]);
+  const opacity = useTransform(near, [0, 0.12], [0, 1]);
   const captionOpacity = useTransform(near, [0.55, 0.85], [0, 1]);
   const pointerEvents = useTransform(near, (v) => (v > 0.5 ? "auto" : "none"));
 
@@ -679,9 +730,7 @@ function Planet({ planet, order, arrival, hidden, spinning, ballRef }) {
 
   // With the keyboard, go to where the planets are in place
   const bringCloser = () => {
-    if (!reducedMotion && arrival.get() < 0.95 && buttonRef.current.matches(":focus-visible")) {
-      document.getElementById("galaxy")?.scrollIntoView({ behavior: "smooth" });
-    }
+    if (flying && arrival.get() < 0.95 && buttonRef.current.matches(":focus-visible")) flyToGalaxy();
   };
 
   return (
@@ -695,7 +744,7 @@ function Planet({ planet, order, arrival, hidden, spinning, ballRef }) {
       onClick={() => openPlanet(planet.id)}
       onFocus={bringCloser}
     >
-      <Rise style={reducedMotion ? undefined : { x, y, scale, opacity, pointerEvents }}>
+      <Rise style={!flying ? undefined : { x, y, scale, opacity, pointerEvents }}>
         <Ball
           ref={ballRef}
           $glow={planetPalettes[planet.palette]?.[0]}
@@ -714,7 +763,7 @@ function Planet({ planet, order, arrival, hidden, spinning, ballRef }) {
             </Inhabitant>
           )}
         </Ball>
-        <Caption style={reducedMotion ? undefined : { opacity: captionOpacity }}>
+        <Caption style={!flying ? undefined : { opacity: captionOpacity }}>
           <Label style={planet.craft ? { marginTop: "-0.6rem" } : undefined}>{planet.label}</Label>
           <Hint>{planet.hint}</Hint>
         </Caption>
@@ -776,11 +825,10 @@ function drawSpiral(canvas) {
 
 export default function Galaxy() {
   const spiralRef = useRef(null);
-  const mapRef = useRef(null);
-  const reducedMotion = useReducedMotion();
-  const arrival = useArrival(mapRef);
+  const { flying, arrival } = useJourney();
   // The galaxy is much bigger and further than the planets, so it grows less
-  const spiralScale = useTransform(arrival, (v) => 1 / distance(v, 2.6));
+  const spiralScale = useTransform(arrival, (v) => 1 / distance(v, 6));
+  const spiralOpacity = useTransform(arrival, [0, 0.15], [0, 1]);
   const orbitOpacity = useTransform(arrival, [0.7, 1], [0, 1]);
   const balls = useRef({});
   const [open, setOpen] = useState(planetFromHash);
@@ -801,9 +849,9 @@ export default function Galaxy() {
 
   return (
     <MotionConfig reducedMotion="user">
-      <SkyMap ref={mapRef}>
+      <SkyMap data-map>
         <Tilt aria-hidden="true">
-          <Approach style={reducedMotion ? undefined : { scale: spiralScale }}>
+          <Approach style={flying ? { scale: spiralScale, opacity: spiralOpacity } : undefined}>
             <Spiral ref={spiralRef} />
           </Approach>
         </Tilt>
@@ -811,7 +859,7 @@ export default function Galaxy() {
           <OrbitLine
             key={orbit.rx}
             $mobile={orbit === ORBIT_MOBILE}
-            style={reducedMotion ? undefined : { opacity: orbitOpacity }}
+            style={!flying ? undefined : { opacity: orbitOpacity }}
             viewBox="0 0 100 100"
             preserveAspectRatio="none"
             aria-hidden="true"
@@ -823,7 +871,6 @@ export default function Galaxy() {
           <Planet
             key={planet.id}
             order={order}
-            arrival={arrival}
             planet={planet}
             spinning={!open && away.length === 0}
             hidden={open?.id === planet.id || away.includes(planet.id)}

@@ -1,10 +1,10 @@
 import { useEffect, useRef } from "react";
 import { flightTarget, glide } from "./flight";
 
-/** Distance flown per screen of scrolling. The belt sits between the hero and the galaxy. */
+/** Distance flown per screen of scrolling. The belt runs from the hero to the galaxy. */
 const SPEED = 6;
-const BELT = { from: 3.2, to: 5.7 };
-const ROCKS = 16;
+const BELT = { from: 3.2, to: 11.6 };
+const ROCKS = 36;
 
 // The same belt on every visit, laid out from a fixed seed
 const seeded = (seed) => () => {

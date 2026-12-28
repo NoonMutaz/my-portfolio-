@@ -1,9 +1,11 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import styled from "styled-components";
 import { useAnimationFrame, useReducedMotion } from "framer-motion";
+import { useJourney } from "./Journey";
 import Ufo from "../common/Ufo";
-import { isArabic } from "../../i18n";
+import { fonts } from "../../data/Colors-data";
+import { isArabic, t } from "../../i18n";
 
 // Distances in px, times in seconds
 const KEEP_AWAY = 185; // how close he dares to come to the pointer
@@ -12,11 +14,21 @@ const PARK_AFTER = 1.4; // below the hero he flies off sooner, so the planets ha
 const PANIC = { least: 0.22, most: 1.2 };
 const FORESIGHT = 0.14; // he sees a fast hand coming this early
 const RECOVER = 0.9;
+const SPEECH = { first: 0.05, lasts: 8, pause: 10 }; // what he says at the hero, until the visitor sets off
+const WELCOME = 6; // how long he greets those who made it to the galaxy
+const LOST_AFTER = 2.5; // stopped this long halfway, the visitor is told to carry on
 const TEXT_WIDTH = 520; // the widest line of the hero text
+
+// What he says on each part of the way
+const LINES = {
+  start: [t("Psst… scroll down!", "بِسس… انزل تحت!"), t("The galaxy is waiting for you", "المجرة تستناك")],
+  onward: [t("Keep scrolling!", "استمر في النزول!"), t("We're almost there", "قربنا نوصل")],
+  landed: [t("You made it!", "لقد وصلت!"), t("Go explore the planets", "يلا استكشف الكواكب")],
+};
 
 // How he flies in each mood: pull towards the target, drag, and top speed in px/s
 const FLIGHT = {
-  arriving: { pull: 5, drag: 4, speed: 760 },
+  arriving: { pull: 9, drag: 5, speed: 1500 },
   calm: { pull: 6, drag: 4.4, speed: 620 },
   scared: { pull: 60, drag: 12, speed: 2400 },
 };
@@ -33,6 +45,81 @@ const Pilot = styled.div`
   opacity: 0;
   transition: opacity 0.25s ease;
   will-change: transform;
+`;
+
+/* Follows him without leaning along, so it stays easy to read */
+const Speech = styled.div`
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 901;
+  pointer-events: none;
+`;
+
+/* Straight out of a comic: thick ink, a hard shadow and a tail that points at him */
+const Bubble = styled.div`
+  --ink: #0a1430;
+  position: relative;
+  width: max-content;
+  padding: 0.5rem 1rem 0.6rem;
+  border: 3px solid var(--ink);
+  border-radius: 24px;
+  background: #fff;
+  color: var(--ink);
+  box-shadow: 4px 5px 0 rgba(10, 20, 48, 0.75), 0 0 0 1.5px rgba(255, 255, 255, 0.5);
+  font-family: ${fonts.display};
+  text-align: center;
+  line-height: 1.35;
+  opacity: 0;
+  transform: scale(0) rotate(-12deg);
+  transform-origin: var(--tail, 50%) calc(100% + 16px);
+  transition: transform 0.18s ease-in, opacity 0.18s ease-in;
+
+  [data-talking] > & {
+    opacity: 1;
+    transform: rotate(-3deg);
+    transition: transform 0.45s cubic-bezier(0.3, 1.7, 0.5, 1), opacity 0.1s;
+  }
+
+  /* On a phone it has to fit between the two columns of planets */
+  @media (max-width: 768px) and (max-aspect-ratio: 1/1) {
+    &[data-line="landed"] {
+      max-width: calc(56vw - min(104px, 27.9vw, 11.5svh) - 10px);
+      padding: 0.4rem 0.35rem 0.45rem;
+      border-radius: 18px;
+      line-height: 1.25;
+
+      strong {
+        font-size: 0.88rem;
+      }
+
+      span {
+        display: block;
+        font-size: 0.75rem;
+      }
+    }
+  }
+
+  strong {
+    display: block;
+    font-size: clamp(1.05rem, 1.5vw, 1.3rem);
+    font-weight: 800;
+  }
+
+  span {
+    font-size: clamp(0.78rem, 1vw, 0.9rem);
+    font-weight: 600;
+  }
+
+  svg {
+    position: absolute;
+    left: var(--tail, 50%);
+    top: calc(100% - 3px);
+    width: 26px;
+    height: 20px;
+    margin-left: -13px;
+    overflow: visible;
+  }
 `;
 
 const clamp = (value, low, high) => Math.max(low, Math.min(high, value));
@@ -69,7 +156,11 @@ function findEscape(from, pointer, area) {
  * distance, and bolts when someone tries to touch him. He stays outside while a planet is open.
  * All positions are in window coordinates.
  */
-export default function CuriousUfo({ sectionRef, planetRef, textRef }) {
+export default function CuriousUfo({ sectionRef, planetRef, textRef, behindIntro }) {
+  const { flying, pass, arrival } = useJourney();
+  const [line, setLine] = useState("start");
+  const speechRef = useRef(null);
+  const speech = useRef({ clock: 0, over: false, line: "start", welcomed: 0, scroll: 0, still: 0 });
   const pilotRef = useRef(null);
   const reducedMotion = useReducedMotion();
   const pointer = useRef(null); // { x, y, vx, vy, at }
@@ -109,12 +200,15 @@ export default function CuriousUfo({ sectionRef, planetRef, textRef }) {
     const pilot = pilotRef.current;
     if (!pilot || !planetRef.current) return;
 
-    // An open planet makes the page behind it inert
-    const planetOpen = document.getElementById("root").inert;
+    // An open planet makes the page behind it inert, and so does the intro, but he may fly in under that
+    const planetOpen = document.getElementById("root").inert && !behindIntro;
     const s = ship.current;
     pilot.style.opacity = planetOpen || s.mood === "waiting" ? 0 : 1;
     if (planetOpen) {
+      speechRef.current?.removeAttribute("data-talking");
       pointer.current = null;
+      // Whoever opens one has found out already
+      speech.current.welcomed = WELCOME;
       return;
     }
 
@@ -122,7 +216,14 @@ export default function CuriousUfo({ sectionRef, planetRef, textRef }) {
     const { innerWidth, innerHeight } = window;
     const width = pilot.offsetWidth;
     const heroBottom = sectionRef.current.getBoundingClientRect().bottom;
-    const inHero = heroBottom > innerHeight * 0.5;
+    const inHero = heroBottom > innerHeight * 0.5 && pass.get() < 0.3;
+    const says = speech.current;
+    says.still = window.scrollY === says.scroll ? says.still + dt : 0;
+    says.scroll = window.scrollY;
+    const halfway = flying && pass.get() > 0.04 && arrival.get() < 0.93;
+    const lost = halfway && says.still > LOST_AFTER;
+    if (arrival.get() < 0.5) says.welcomed = 0;
+    const greeting = flying && arrival.get() >= 0.93 && says.welcomed < WELCOME;
     const area = {
       left: width * 0.6,
       right: innerWidth - width * 0.6,
@@ -137,7 +238,7 @@ export default function CuriousUfo({ sectionRef, planetRef, textRef }) {
     };
 
     if (s.mood === "waiting") {
-      if (s.since < 0.9) return;
+      if (s.since < 0.1) return;
       s.x = isArabic ? innerWidth + width : -width;
       s.y = area.top + 40;
       become("arriving");
@@ -145,7 +246,7 @@ export default function CuriousUfo({ sectionRef, planetRef, textRef }) {
 
     const seen = pointer.current;
     const mouse = seen;
-    const patience = inHero ? BORED_AFTER : PARK_AFTER;
+    const patience = inHero || lost ? BORED_AFTER : PARK_AFTER;
     const interested = mouse && performance.now() - seen.at < patience * 1000;
 
     // Someone is reaching for him (or he is still being chased)
@@ -166,6 +267,14 @@ export default function CuriousUfo({ sectionRef, planetRef, textRef }) {
     if (inHero) {
       const planet = planetRef.current.getBoundingClientRect();
       target = { x: planet.left + planet.width * 0.66, y: planet.top + planet.height * 0.62 };
+    } else if (greeting) {
+      // Under his bubble, which is in the middle of the galaxy, where no planet is
+      const map = document.querySelector("[data-map]").getBoundingClientRect();
+      const bubble = speechRef.current?.offsetHeight ?? 0;
+      target = { x: map.left + map.width / 2, y: map.top + map.height * 0.46 + bubble / 2 + 20 + width * 0.42 };
+    } else if (lost) {
+      // In front of the galaxy that is still far away
+      target = { x: innerWidth / 2, y: innerHeight * 0.76 };
     } else {
       const aside = -width;
       target = { x: s.x < innerWidth / 2 ? aside : innerWidth - aside, y: clamp(s.y, area.top, innerHeight * 0.7) };
@@ -182,8 +291,8 @@ export default function CuriousUfo({ sectionRef, planetRef, textRef }) {
       target = s.escape;
       if (s.since > RECOVER) become("calm");
     } else if (s.mood === "arriving") {
-      if (s.since > 2.6) become("calm");
-    } else if (interested) {
+      if (s.since > 2 || distance(s, target) < width * 0.5) become("calm");
+    } else if (interested && !greeting) {
       const gap = distance(s, mouse);
       // Close enough: stay and look. Otherwise come closer, from whichever side he is on.
       const reach = gap > KEEP_AWAY ? KEEP_AWAY / gap : 1;
@@ -216,6 +325,30 @@ export default function CuriousUfo({ sectionRef, planetRef, textRef }) {
     const shiver = s.mood === "wary" ? Math.sin(time / 18) * 1.6 : 0;
     pilot.style.transform = `translate(${s.x + shiver}px, ${s.y + bob}px) translate(-50%, -50%) rotate(${s.tilt + Math.sin(time / 900) * 2}deg)`;
 
+    // He tells the visitor where to go, now and then, until they do. Nobody chats while running away.
+    const box = speechRef.current;
+    if (box) {
+      if (pass.get() > 0.04) says.over = true;
+      // The old words stay while the bubble shrinks away
+      const next = greeting ? "landed" : lost ? "onward" : says.line;
+      if (next !== says.line) {
+        says.line = next;
+        setLine(next);
+      }
+      if (says.still === 0) says.clock = Math.min(says.clock, SPEECH.first);
+      const inView = s.x > width * 0.5 && s.x < innerWidth - width * 0.5;
+      const settled = s.mood === "calm" && inView && (lost || (greeting && distance(s, target) < width) || (inHero && !says.over));
+      if (settled) says.clock += dt;
+      const talking = settled && says.clock > SPEECH.first && (says.clock - SPEECH.first) % (SPEECH.lasts + SPEECH.pause) < SPEECH.lasts;
+      if (greeting && talking) says.welcomed += dt;
+      box.toggleAttribute("data-talking", talking);
+      const half = box.offsetWidth / 2;
+      const middle = clamp(s.x + (greeting ? 0 : width * 0.2), half + 12, innerWidth - half - 12);
+      const above = Math.max(76, s.y + bob - width * 0.42 - 20 - box.offsetHeight);
+      box.style.transform = `translate(${middle - half}px, ${above}px)`;
+      box.style.setProperty("--tail", `${clamp(s.x - middle + half, 34, half * 2 - 34)}px`);
+    }
+
     // His head turns to whatever he is interested in
     const look = interested ? mouse : { x: s.x + s.vx, y: s.y };
     pilot.style.setProperty("--look-x", `${clamp((look.x - s.x) / 60, -4, 4).toFixed(2)}px`);
@@ -224,9 +357,24 @@ export default function CuriousUfo({ sectionRef, planetRef, textRef }) {
 
   if (reducedMotion) return null;
   return createPortal(
-    <Pilot ref={pilotRef} aria-hidden="true">
-      <Ufo />
-    </Pilot>,
+    <>
+      <Pilot ref={pilotRef} aria-hidden="true">
+        <Ufo />
+      </Pilot>
+      {/* The line at the bottom of the hero says the same to screen readers */}
+      {flying && (
+        <Speech ref={speechRef} aria-hidden="true">
+          <Bubble data-line={line}>
+            <strong>{LINES[line][0]}</strong>
+            <span>{LINES[line][1]}</span>
+            <svg viewBox="0 0 26 20">
+              <path d="M3 0 Q9 10 6 19 Q17 13 22 0" fill="#fff" stroke="#0a1430" strokeWidth="3" strokeLinejoin="round" />
+              <path d="M3.5 -2 H21.5 V1 H3.5Z" fill="#fff" />
+            </svg>
+          </Bubble>
+        </Speech>
+      )}
+    </>,
     document.body
   );
 }

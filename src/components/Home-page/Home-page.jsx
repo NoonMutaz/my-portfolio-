@@ -1,8 +1,10 @@
 import styled from "styled-components";
 import { Container } from "react-bootstrap";
+import { motion, useTransform } from "framer-motion";
 import Navbar from "./Navbar";
 import Hero from "./Hero";
 import Galaxy from "./Galaxy";
+import Journey, { useJourney } from "./Journey";
 import Footer from "../common/Footer";
 import BackToTop from "../common/BackToTop";
 import GhostCursor from '../common/GhostCursor'
@@ -37,7 +39,28 @@ const Section = styled.section`
   }
 `;
 
-const Heading = styled.div`
+/* While flying, the galaxy has the window to itself, below the navbar */
+const FlightSection = styled(Section)`
+  overflow: clip;
+
+  [data-flying] & {
+    /* The part of the scene that is in view while flying is its bottom end */
+    align-self: end;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    min-height: calc(100vh - 72px);
+    min-height: calc(100svh - 72px);
+    padding: 0.75rem 0 0;
+    pointer-events: none;
+
+    &::before {
+      display: none;
+    }
+  }
+`;
+
+const Heading = styled(motion.div)`
   text-align: center;
 
   h2 {
@@ -54,7 +77,37 @@ const Heading = styled.div`
     margin: 0.4rem 0 0;
     color: ${colors.muted};
   }
+
+  /* In a low window the planets need the room more */
+  @media (max-height: 600px) {
+    [data-flying] & h2 {
+      font-size: 1.45rem;
+    }
+
+    [data-flying] & p {
+      display: none;
+    }
+  }
 `;
+
+function GalaxySection() {
+  const { flying, arrival } = useJourney();
+  // The heading comes up when the planets are close, so they are alone in the dark at first
+  const opacity = useTransform(arrival, [0.6, 0.85], [0, 1]);
+  const scale = useTransform(arrival, [0.6, 1], [0.8, 1]);
+
+  return (
+    <FlightSection id="galaxy">
+      <Container>
+        <Heading style={flying ? { opacity, scale } : undefined}>
+          <h2>{t("Explore my galaxy", "استكشف مجرتي")}</h2>
+          <p>{t("Pick a planet or a spacecraft to see what's inside.", "اختر كوكبًا أو مركبة لترى ما بداخلها.")}</p>
+        </Heading>
+      </Container>
+      <Galaxy />
+    </FlightSection>
+  );
+}
 
 function HomePage() {
   return (
@@ -84,17 +137,10 @@ function HomePage() {
 
   <Navbar />
   <BackToTop />
-  <Hero />
-
-      <Section id="galaxy" style={{ overflow: "clip" }}>
-        <Container>
-          <Heading>
-            <h2>{t("Explore my galaxy", "استكشف مجرتي")}</h2>
-            <p>{t("Pick a planet or a spacecraft to see what's inside.", "اختر كوكبًا أو مركبة لترى ما بداخلها.")}</p>
-          </Heading>
-        </Container>
-        <Galaxy />
-      </Section>
+  <Journey>
+    <Hero />
+    <GalaxySection />
+  </Journey>
 </PageShell>
       <Footer />
     </PageShell>
