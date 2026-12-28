@@ -4,12 +4,14 @@ import styled from "styled-components";
 import { colors } from "../../data/Colors-data";
 import { isArabic } from "../../i18n";
 
-// Seconds from the start: a galaxy pulls the visitor into its whirl, then stars write the name
+// Seconds from the start: a galaxy pulls the visitor into its whirl, then the page
+// comes into view while stars write the name on it
 const PULLED_IN = 2.5;
 const WRITING = 2.15;
 const WRITTEN = 3.75;
-const REVEAL = 4.25;
-const FADE = 0.8;
+const REVEAL = 2.45;
+const CLEAR = 1.1; // how long the dark takes to lift off the page
+const FADE = 0.7;
 
 const TWIST = 1.35; // how tightly the arms wind
 const NEAREST = 2; // px from the middle where stars are born
@@ -19,12 +21,22 @@ const Screen = styled.div`
   position: fixed;
   inset: 0;
   z-index: 3000;
-  background: ${colors.spaceDeep};
   opacity: ${({ $leaving }) => ($leaving ? 0 : 1)};
   pointer-events: ${({ $leaving }) => ($leaving ? "none" : "auto")};
   transition: opacity ${FADE}s ease;
 
+  /* The dark lifts on its own, so the stars stay bright over the page */
+  &::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: ${colors.spaceDeep};
+    opacity: ${({ $clear }) => ($clear ? 0 : 1)};
+    transition: opacity ${CLEAR}s ease;
+  }
+
   canvas {
+    position: relative;
     display: block;
     width: 100%;
     height: 100%;
@@ -84,17 +96,17 @@ function traceName(title) {
       if (pixels[(Math.floor(py) * w + Math.floor(px)) * 4 + 3] > 120) points.push([px, py]);
     }
   }
-  return points;
+  return { points, lifted: lift > 0 };
 }
 
 function createWriters(title) {
   const { innerWidth: w, innerHeight: h } = window;
-  const points = traceName(title);
-  if (!points.length) return [];
+  const { points, lifted } = traceName(title);
+  if (!points.length) return { stars: [], lifted };
   const xs = points.map(([x]) => x);
   const left = Math.min(...xs);
   const span = Math.max(1, Math.max(...xs) - left);
-  return points.map(([x, y]) => {
+  const stars = points.map(([x, y]) => {
     const angle = Math.random() * Math.PI * 2;
     const reach = (0.25 + Math.random() * 0.55) * Math.hypot(w, h);
     return {
@@ -108,6 +120,7 @@ function createWriters(title) {
       phase: Math.random() * 6.28,
     };
   });
+  return { stars, lifted };
 }
 
 function createWhirl(count) {
@@ -212,11 +225,13 @@ function drawSky(ctx, sky, time, w, h) {
 }
 
 /**
- * Opening shot. `onReveal` is called when the page may start to appear, `onEnd` when this can go.
+ * Opening shot. `onReveal` is called when the page may start to appear, `onWritten` when the
+ * stars have finished the name, `onEnd` when this can go.
  * It always plays to the end.
  */
-export default function Intro({ titleRef, onReveal, onEnd }) {
+export default function Intro({ titleRef, onReveal, onWritten, onEnd }) {
   const canvasRef = useRef(null);
+  const [clear, setClear] = useState(false);
   const [leaving, setLeaving] = useState(false);
 
   useEffect(() => {
@@ -239,6 +254,7 @@ export default function Intro({ titleRef, onReveal, onEnd }) {
     let frame;
     let endTimer;
     let revealed = false;
+    let finished = false;
 
     root.inert = true;
     html.style.overflow = "hidden";
@@ -246,10 +262,18 @@ export default function Intro({ titleRef, onReveal, onEnd }) {
     const reveal = () => {
       if (revealed) return;
       revealed = true;
+      setClear(true);
+      onReveal();
+    };
+
+    const finish = () => {
+      if (finished) return;
+      finished = true;
+      reveal();
       root.inert = false;
       html.style.overflow = "";
       setLeaving(true);
-      onReveal();
+      onWritten();
       endTimer = setTimeout(onEnd, FADE * 1000 + 60);
     };
 
@@ -280,13 +304,15 @@ export default function Intro({ titleRef, onReveal, onEnd }) {
       ctx.globalCompositeOperation = "lighter";
       drawSky(ctx, sky, time, w, h);
       drawWhirl(ctx, stars, time, w, h);
-      if (writers) drawName(ctx, writers, time);
-      if (time > REVEAL) reveal();
+      if (writers) drawName(ctx, writers.stars, time);
+      // A name written in the middle would cover the page, so there the page waits for it
+      if (time > REVEAL && !writers?.lifted) reveal();
+      if (time > WRITTEN) finish();
     };
     frame = requestAnimationFrame(step);
 
     // Never keeps anyone waiting, even if the animation cannot run
-    const safety = setTimeout(reveal, 9000);
+    const safety = setTimeout(finish, 9000);
     window.addEventListener("resize", fit);
 
     return () => {
@@ -297,10 +323,10 @@ export default function Intro({ titleRef, onReveal, onEnd }) {
       root.inert = false;
       html.style.overflow = "";
     };
-  }, [titleRef, onReveal, onEnd]);
+  }, [titleRef, onReveal, onWritten, onEnd]);
 
   return createPortal(
-    <Screen $leaving={leaving}>
+    <Screen $clear={clear} $leaving={leaving}>
       <canvas ref={canvasRef} aria-hidden="true" />
     </Screen>,
     document.body

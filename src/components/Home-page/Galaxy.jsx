@@ -1,4 +1,4 @@
-import { useEffect, useReducer, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useReducer, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import styled from "styled-components";
 import { Container } from "react-bootstrap";
@@ -7,6 +7,7 @@ import {
   MotionConfig,
   motion,
   useIsPresent,
+  useMotionValue,
   useReducedMotion,
   useScroll,
   useSpring,
@@ -159,6 +160,11 @@ const Tilt = styled.div`
   pointer-events: none;
 `;
 
+const Approach = styled(motion.div)`
+  width: 100%;
+  height: 100%;
+`;
+
 const Spiral = styled.canvas`
   width: 100%;
   height: 100%;
@@ -170,7 +176,7 @@ const Spiral = styled.canvas`
 `;
 
 /* The path everything travels on */
-const OrbitLine = styled.svg`
+const OrbitLine = styled(motion.svg)`
   position: absolute;
   inset: 0;
   width: 100%;
@@ -227,6 +233,8 @@ const PlanetButton = styled.button`
   background: none;
   color: ${colors.white};
   border-radius: 16px;
+  /* Only the planet itself reacts, not the empty spot it is still flying to */
+  pointer-events: none;
 
   @media (max-width: 768px) {
     --size: min(${({ $size }) => `${Math.round($size * 0.72)}px, ${($size / 5.2).toFixed(1)}vw`});
@@ -239,6 +247,9 @@ const Rise = styled(motion.span)`
   display: flex;
   flex-direction: column;
   align-items: center;
+  pointer-events: auto;
+  /* Grows around the middle of the planet, not of the planet with its label */
+  transform-origin: 50% calc(var(--size) / 2);
   will-change: transform;
 `;
 
@@ -258,6 +269,12 @@ const Ball = styled.span`
     transform: scale(1.09);
     box-shadow: ${({ $glow }) => ($glow ? `-4px -4px 26px ${$glow}b3, 0 0 90px ${$glow}59` : "none")};
   }
+`;
+
+const Caption = styled(motion.span)`
+  display: flex;
+  flex-direction: column;
+  align-items: center;
 `;
 
 const Label = styled.span`
@@ -585,17 +602,87 @@ const closePlanet = () => {
   window.dispatchEvent(new HashChangeEvent("hashchange"));
 };
 
-/** A planet on the map. It climbs into place as the visitor scrolls down to it. */
-function Planet({ planet, hidden, spinning, ballRef }) {
+// How many times further away than its place on the map everything starts
+const FAR = 8;
+// Each planet arrives a little after the one before it
+const LAG = 0.05;
+
+/** 0 while the galaxy is far ahead, 1 once the visitor has scrolled right up to it. */
+function useArrival(mapRef) {
+  const { scrollY } = useScroll();
+  const progress = useMotionValue(0);
+
+  useLayoutEffect(() => {
+    let from = 0;
+    let to = 1;
+    const update = () => progress.set(Math.min(1, Math.max(0, (window.scrollY - from) / (to - from))));
+    const measure = () => {
+      const view = window.innerHeight;
+      const { top, height } = mapRef.current.getBoundingClientRect();
+      const start = top + window.scrollY;
+      const furthest = document.documentElement.scrollHeight - view;
+      // Everything is in place when the map is, or at the end of the page on very tall screens
+      to = Math.max(1, Math.min(start - Math.max(210, view * 0.24), furthest - 4));
+      // The core of the galaxy is just below the edge of the view
+      from = Math.min(start + (height * ORBIT.middle) / 100 - view - 40, to - view * 0.35);
+      update();
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(document.body);
+    window.addEventListener("resize", measure);
+    const stop = scrollY.on("change", update);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("resize", measure);
+      stop();
+    };
+  }, [mapRef, progress, scrollY]);
+
+  return useSpring(progress, { stiffness: 80, damping: 20, mass: 0.6 });
+}
+
+/** Distance left to fly, from `far` down to 1. It slows down on the last stretch. */
+const distance = (arrival, far) => 1 + (far - 1) * Math.max(0, 1 - arrival) ** 1.4;
+
+/** A planet on the map. It flies in from the galaxy's core as the visitor scrolls, growing as it gets close. */
+function Planet({ planet, order, arrival, hidden, spinning, ballRef }) {
   const buttonRef = useRef(null);
+  const toCore = useRef({ x: 0, y: 0 });
   const reducedMotion = useReducedMotion();
-  // From the planet's spot entering the bottom of the view until it is well inside it
-  const { scrollYProgress } = useScroll({ target: buttonRef, offset: ["start end", "start 0.8"] });
-  const climb = useSpring(scrollYProgress, { stiffness: 80, damping: 20, mass: 0.6 });
-  // Bigger planets feel closer, so they travel further
-  const y = useTransform(climb, [0, 1], [planet.size * 1.5, 0]);
-  const scale = useTransform(climb, [0, 1], [0.5, 1]);
-  const opacity = useTransform(climb, [0, 0.35], [0, 1]);
+
+  const near = useTransform(arrival, (v) => Math.min(1, Math.max(0, v * (1 + LAG * PLANETS.length) - LAG * order)));
+  // Real perspective: size and distance from the core both shrink with how far away it is
+  const scale = useTransform(near, (v) => 1 / distance(v, FAR));
+  const x = useTransform(scale, (v) => toCore.current.x * (1 - v));
+  const y = useTransform(scale, (v) => toCore.current.y * (1 - v));
+  const opacity = useTransform(near, [0, 0.2], [0, 1]);
+  const captionOpacity = useTransform(near, [0.55, 0.85], [0, 1]);
+  const pointerEvents = useTransform(near, (v) => (v > 0.5 ? "auto" : "none"));
+
+  useLayoutEffect(() => {
+    const button = buttonRef.current;
+    const map = button.offsetParent;
+    const measure = () => {
+      toCore.current = {
+        x: (map.clientWidth * ORBIT.center) / 100 - button.offsetLeft,
+        y: (map.clientHeight * ORBIT.middle) / 100 - button.offsetTop,
+      };
+      x.set(toCore.current.x * (1 - scale.get()));
+      y.set(toCore.current.y * (1 - scale.get()));
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(map);
+    return () => observer.disconnect();
+  }, [scale, x, y]);
+
+  // With the keyboard, go to where the planets are in place
+  const bringCloser = () => {
+    if (!reducedMotion && arrival.get() < 0.95 && buttonRef.current.matches(":focus-visible")) {
+      document.getElementById("galaxy")?.scrollIntoView({ behavior: "smooth" });
+    }
+  };
 
   return (
     <PlanetButton
@@ -606,8 +693,9 @@ function Planet({ planet, hidden, spinning, ballRef }) {
       $at={onOrbit(ORBIT, planet.angle)}
       $atMobile={onOrbit(ORBIT_MOBILE, planet.angle)}
       onClick={() => openPlanet(planet.id)}
+      onFocus={bringCloser}
     >
-      <Rise style={reducedMotion ? undefined : { y, scale, opacity }}>
+      <Rise style={reducedMotion ? undefined : { x, y, scale, opacity, pointerEvents }}>
         <Ball
           ref={ballRef}
           $glow={planetPalettes[planet.palette]?.[0]}
@@ -626,8 +714,10 @@ function Planet({ planet, hidden, spinning, ballRef }) {
             </Inhabitant>
           )}
         </Ball>
-        <Label style={planet.craft ? { marginTop: "-0.6rem" } : undefined}>{planet.label}</Label>
-        <Hint>{planet.hint}</Hint>
+        <Caption style={reducedMotion ? undefined : { opacity: captionOpacity }}>
+          <Label style={planet.craft ? { marginTop: "-0.6rem" } : undefined}>{planet.label}</Label>
+          <Hint>{planet.hint}</Hint>
+        </Caption>
       </Rise>
     </PlanetButton>
   );
@@ -686,6 +776,12 @@ function drawSpiral(canvas) {
 
 export default function Galaxy() {
   const spiralRef = useRef(null);
+  const mapRef = useRef(null);
+  const reducedMotion = useReducedMotion();
+  const arrival = useArrival(mapRef);
+  // The galaxy is much bigger and further than the planets, so it grows less
+  const spiralScale = useTransform(arrival, (v) => 1 / distance(v, 2.6));
+  const orbitOpacity = useTransform(arrival, [0.7, 1], [0, 1]);
   const balls = useRef({});
   const [open, setOpen] = useState(planetFromHash);
   // Planets currently shown by the close-up. Their spot on the map stays empty until they are back.
@@ -705,14 +801,17 @@ export default function Galaxy() {
 
   return (
     <MotionConfig reducedMotion="user">
-      <SkyMap>
+      <SkyMap ref={mapRef}>
         <Tilt aria-hidden="true">
-          <Spiral ref={spiralRef} />
+          <Approach style={reducedMotion ? undefined : { scale: spiralScale }}>
+            <Spiral ref={spiralRef} />
+          </Approach>
         </Tilt>
         {[ORBIT, ORBIT_MOBILE].map((orbit) => (
           <OrbitLine
             key={orbit.rx}
             $mobile={orbit === ORBIT_MOBILE}
+            style={reducedMotion ? undefined : { opacity: orbitOpacity }}
             viewBox="0 0 100 100"
             preserveAspectRatio="none"
             aria-hidden="true"
@@ -720,9 +819,11 @@ export default function Galaxy() {
             <path d={orbitPath(orbit)} />
           </OrbitLine>
         ))}
-        {PLANETS.map((planet) => (
+        {PLANETS.map((planet, order) => (
           <Planet
             key={planet.id}
+            order={order}
+            arrival={arrival}
             planet={planet}
             spinning={!open && away.length === 0}
             hidden={open?.id === planet.id || away.includes(planet.id)}

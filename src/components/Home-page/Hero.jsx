@@ -200,7 +200,7 @@ const nameVariants = {
   visible: { y: 0, transition: { duration: 0.9, ease: [0.16, 0.84, 0.3, 1] } },
 };
 
-// After the intro the name is already there, written in stars, so it only fades in
+// The intro writes the name in stars while the page appears; the letters then take their place
 const writtenVariants = {
   hidden: { opacity: 0 },
   visible: { opacity: 1, transition: { duration: 0.55 } },
@@ -212,6 +212,8 @@ export default function Hero() {
   const [introOnScreen, setIntroOnScreen] = useState(playIntro);
   const [started, setStarted] = useState(!playIntro);
   const start = useCallback(() => setStarted(true), []);
+  const [written, setWritten] = useState(!playIntro);
+  const finishName = useCallback(() => setWritten(true), []);
   const endIntro = useCallback(() => setIntroOnScreen(false), []);
   const sectionRef = useRef(null);
   const planetRef = useRef(null);
@@ -237,7 +239,13 @@ export default function Hero() {
             <HeroTitle ref={titleRef}>
               {NAME.map((name) => (
                 <NameLine key={name}>
-                  <motion.span variants={playIntro ? writtenVariants : nameVariants}><span data-letters>{name}</span>{" "}</motion.span>
+                  <motion.span
+                    variants={playIntro ? writtenVariants : nameVariants}
+                    initial={playIntro ? "hidden" : undefined}
+                    animate={playIntro ? (written ? "visible" : "hidden") : undefined}
+                  >
+                    <span data-letters>{name}</span>{" "}
+                  </motion.span>
                 </NameLine>
               ))}
             </HeroTitle>
@@ -296,7 +304,7 @@ export default function Hero() {
         </Grid>
       </Container>
       {started && <CuriousUfo sectionRef={sectionRef} planetRef={planetRef} textRef={textRef} />}
-      {introOnScreen && <Intro titleRef={titleRef} onReveal={start} onEnd={endIntro} />}
+      {introOnScreen && <Intro titleRef={titleRef} onReveal={start} onWritten={finishName} onEnd={endIntro} />}
     </HeroSection>
   );
 }

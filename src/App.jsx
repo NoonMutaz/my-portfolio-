@@ -3,6 +3,7 @@ import Home from "./pages/Home/Home";
 import NotFound from "./pages/Not-found/Not-found";
 import styled from "styled-components";
 import BackgroundParticles from "./components/common/BackgroundParticles";
+import Asteroids from "./components/common/Asteroids";
 import { colors } from "./data/Colors-data";
 
 const Container = styled.div`
@@ -24,6 +25,7 @@ const ContentLayer = styled.div`
 const App = () => (
   <Container>
     <BackgroundParticles />
+    <Asteroids />
     <ContentLayer>
       <Routes>
         <Route path="/" element={<Home />} />
