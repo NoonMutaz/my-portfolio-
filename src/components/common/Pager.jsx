@@ -40,11 +40,16 @@ const Next = styled(Button)`
   min-width: 0;
   justify-content: space-between;
   background: linear-gradient(100deg, rgba(14, 165, 233, 0.4), rgba(14, 165, 233, 0.16));
+`;
 
-  > span {
-    display: flex;
-    flex-direction: column;
-    min-width: 0;
+const Name = styled.span`
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+
+  /* Shown where there is room for it */
+  &[data-previous] {
+    display: none;
   }
 
   small {
@@ -91,15 +96,19 @@ export default function Pager({ names, selected, onTurn, label, previousLabel, n
         onClick={() => onTurn(-1)}
       >
         <PreviousIcon />
+        <Name data-previous>
+          <small>{previousLabel}</small>
+          <strong>{previous}</strong>
+        </Name>
       </Button>
       <Position aria-live="polite">
         {selected + 1} {t("of", "من")} {names.length}
       </Position>
       <Next type="button" aria-controls={controls} onClick={() => onTurn(1)}>
-        <span>
+        <Name>
           <small>{nextLabel}</small>
           <strong>{next}</strong>
-        </span>
+        </Name>
         <NextIcon />
       </Next>
     </Row>

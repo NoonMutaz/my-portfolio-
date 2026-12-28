@@ -20,9 +20,19 @@ const FORWARD = isArabic ? -1 : 1;
 // The planet flies in and the panel settles before the globe takes over from it
 const ENTRANCE_MS = 1300;
 
+// Room for a bigger globe with the buttons on either side of it
+const WIDE = "(min-width: 900px)";
+
 const Wrap = styled.div`
   /* Leaves out most of the panel's bottom padding, so everything fits in one screen */
   margin: -0.75rem 0 -2.5rem;
+
+  @media ${WIDE} {
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    align-items: center;
+    column-gap: clamp(1rem, 3vw, 3rem);
+  }
 `;
 
 const Frame = styled.div`
@@ -30,6 +40,12 @@ const Frame = styled.div`
   width: min(100%, 440px, max(312px, calc(100dvh - 430px)));
   aspect-ratio: 1;
   margin: 0 auto 1rem;
+
+  @media ${WIDE} {
+    grid-area: 1 / 2;
+    width: clamp(312px, calc(100dvh - 308px), 680px);
+    margin-bottom: 0.5rem;
+  }
   container-type: inline-size;
   user-select: none;
   -webkit-user-select: none;
@@ -54,6 +70,40 @@ const Frame = styled.div`
   a,
   img {
     -webkit-user-drag: none;
+  }
+`;
+
+/* On a wide screen its parts take their own places around the globe */
+const Turner = styled(Pager)`
+  @media ${WIDE} {
+    display: contents;
+
+    > button {
+      grid-row: 1;
+      flex: none;
+      width: min(100%, 230px);
+      justify-content: space-between;
+    }
+
+    > button:first-child {
+      grid-column: 1;
+      justify-self: end;
+    }
+
+    > button:last-child {
+      grid-column: 3;
+      justify-self: start;
+    }
+
+    > span {
+      grid-area: 2 / 2;
+      justify-self: center;
+    }
+
+    [data-previous] {
+      display: flex;
+      flex: 1;
+    }
   }
 `;
 
@@ -159,7 +209,7 @@ export default function GlobeMap({ sides, palette, ground, tones, routes, labels
     const state = spin.current;
     const world = document.createElement("canvas");
     const slotOf = (i) => (isArabic ? count - 1 - i : i);
-    const map = { width: Math.round(count * SLOT), height: Math.round(WORLD_HEIGHT), ground, tones, routes, density: 1.6 };
+    const map = { width: Math.round(count * SLOT), height: Math.round(WORLD_HEIGHT), ground, tones, routes, density: window.matchMedia(WIDE).matches ? 2.4 : 1.6 };
     const regions = sides.map(({ radius, core, cities }, i) => {
       const at = [(slotOf(i) + 0.5) * SLOT, WORLD_HEIGHT / 2];
       return { at, radius, core, cities: cities.map(({ x, y }) => ({ x: at[0] + x, y: at[1] + y })) };
@@ -310,7 +360,7 @@ export default function GlobeMap({ sides, palette, ground, tones, routes, labels
           </Side>
         ))}
       </Frame>
-      <Pager
+      <Turner
         names={sides.map(({ name }) => name)}
         selected={facing}
         onTurn={(by) => goTo(Math.round(spin.current.target) + by)}

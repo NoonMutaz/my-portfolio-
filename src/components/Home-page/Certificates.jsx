@@ -1,10 +1,8 @@
 import styled from "styled-components";
-import { motion } from "framer-motion";
 import { colors } from "../../data/Colors-data";
-import useMediaQuery from "../../hooks/useMediaQuery";
 import GlobeMap, { Pin } from "../common/GlobeMap";
-import WorldMap, { CityLight, RegionName } from "../common/WorldMap";
-import { inReadingOrder, isArabic, t } from "../../i18n";
+import { CityLight, RegionName } from "../common/WorldMap";
+import { isArabic, t } from "../../i18n";
 
 // One continent per kind of achievement, one city per certificate
 const certificates = {
@@ -30,66 +28,25 @@ const certificates = {
 // Plum-coloured land stands out from the teal seas
 const tones = { low: [40, 28, 60], rise: [34, 22, 34] };
 
-// Cities are listed in the same order as the certificates above
-const WIDE = {
-  width: 1180,
-  height: 620,
-  ground: 70,
-  tones,
-  labelWidth: 200,
-  regions: [
-    { id: "accreditation", name: t("Accreditation", "الاعتماد"), at: [195, 300], radius: [170, 180], cities: [{ x: 195, y: 215 }] },
-    {
-      id: "courses",
-      name: t("Courses", "الدورات"),
-      at: [580, 320],
-      radius: [205, 240],
-      cities: [{ x: 505, y: 180 }, { x: 660, y: 310 }, { x: 510, y: 440 }],
-    },
-    {
-      id: "competitions",
-      name: t("Competitions", "المسابقات"),
-      at: [972, 310],
-      radius: [178, 215],
-      cities: [{ x: 910, y: 195 }, { x: 1030, y: 360 }],
-    },
-  ],
-};
-const WIDE_MAP = inReadingOrder(WIDE);
-const NARROW_QUERY = "(max-width: 991px)";
+// Every continent is a side of the globe, with places relative to its own middle.
+// Cities are listed in the same order as the certificates above.
+const SIDES = [
+  { id: "accreditation", name: t("Accreditation", "الاعتماد"), radius: [150, 140], cities: [{ x: 0, y: -62 }] },
+  {
+    id: "courses",
+    name: t("Courses", "الدورات"),
+    radius: [165, 155],
+    cities: [{ x: -46, y: -108 }, { x: 46, y: -24 }, { x: -34, y: 60 }],
+  },
+  {
+    id: "competitions",
+    name: t("Competitions", "المسابقات"),
+    radius: [165, 150],
+    cities: [{ x: -36, y: -88 }, { x: 34, y: 28 }],
+  },
+].map((side) => ({ ...side, cities: side.cities.map(({ x, y }) => ({ x: x * (isArabic ? -1 : 1), y })) }));
 
-// On a phone each continent is a side of a globe, so places are relative to its own middle
-const GLOBE_PLACES = {
-  accreditation: { radius: [150, 140], cities: [{ x: 0, y: -62 }] },
-  courses: { radius: [165, 155], cities: [{ x: -46, y: -108 }, { x: 46, y: -24 }, { x: -34, y: 60 }] },
-  competitions: { radius: [165, 150], cities: [{ x: -36, y: -88 }, { x: 34, y: 28 }] },
-};
-const GLOBE_SIDES = WIDE.regions.map(({ id, name }) => ({
-  id,
-  name,
-  radius: GLOBE_PLACES[id].radius,
-  cities: GLOBE_PLACES[id].cities.map(({ x, y }) => ({ x: x * (isArabic ? -1 : 1), y })),
-}));
-
-const CityList = styled.ul`
-  margin: 0;
-  padding: 0;
-  list-style: none;
-`;
-
-/* Font in cqw and the rest in em, so labels keep their size relative to the map */
-const City = styled(motion.li)`
-  position: absolute;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 0.4em;
-  width: ${({ $width }) => $width}%;
-  margin-left: ${({ $width }) => $width / -2}%;
-  font-size: 1.24cqw;
-  text-align: center;
-`;
-
+/* Font in cqw and the rest in em, so labels keep their size relative to the globe */
 const GlobeCity = styled.div`
   position: absolute;
   display: flex;
@@ -98,7 +55,7 @@ const GlobeCity = styled.div`
   gap: 0.3em;
   width: 50cqw;
   margin-left: -25cqw;
-  font-size: 3.7cqw;
+  font-size: min(3.7cqw, 1.2rem);
   text-align: center;
 `;
 
@@ -149,10 +106,10 @@ const Certificate = ({ cert }) => (
   </>
 );
 
-function CertificateGlobe() {
+export default function Certificates() {
   return (
     <GlobeMap
-      sides={GLOBE_SIDES}
+      sides={SIDES}
       palette="teal"
       ground={58}
       tones={tones}
@@ -180,36 +137,4 @@ function CertificateGlobe() {
       )}
     </GlobeMap>
   );
-}
-
-function CertificateMap() {
-  const place = (x, y) => ({ left: `${(x / WIDE_MAP.width) * 100}%`, top: `${(y / WIDE_MAP.height) * 100}%` });
-
-  return (
-    <WorldMap map={WIDE_MAP} regions={WIDE_MAP.regions}>
-      {WIDE_MAP.regions.map(({ id, name, at, radius, cities }, regionIndex) => (
-        <section key={id} aria-label={name}>
-          <RegionName style={place(at[0], at[1] - radius[1] * 0.8)}>{name}</RegionName>
-          <CityList>
-            {certificates[id].map((cert, i) => (
-              <City
-                key={cert.title}
-                $width={((WIDE_MAP.labelWidth + (cert.text ? 40 : 0)) / WIDE_MAP.width) * 100}
-                style={place(cities[i].x, cities[i].y)}
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                transition={{ duration: 0.5, delay: 1.1 + regionIndex * 0.2 + i * 0.14 }}
-              >
-                <Certificate cert={cert} />
-              </City>
-            ))}
-          </CityList>
-        </section>
-      ))}
-    </WorldMap>
-  );
-}
-
-export default function Certificates() {
-  return useMediaQuery(NARROW_QUERY) ? <CertificateGlobe /> : <CertificateMap />;
 }

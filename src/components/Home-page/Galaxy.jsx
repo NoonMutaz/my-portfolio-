@@ -465,7 +465,7 @@ function inOrbit() {
   };
 }
 
-// On small screens the planet itself becomes the globe in the panel, so it lands exactly there.
+// The planet itself becomes the globe in the panel, so it lands exactly there.
 // Measured without the panel's entrance animation, which is still running.
 function atGlobe(globe) {
   let x = globe.offsetWidth / 2;
@@ -544,7 +544,7 @@ function PlanetView({ planet, getBall, onClose }) {
   const { Content } = planet;
   const flag = planet.inhabited ? flagLayout() : null;
 
-  // Whether there is a globe depends on the size of the window, just like where it is
+  // Not every panel has a globe, and where it is depends on the size of the window
   useLayoutEffect(() => {
     const measure = () => {
       const el = scrollerRef.current?.querySelector("[data-globe]");

@@ -1,10 +1,8 @@
 import styled from "styled-components";
-import { motion } from "framer-motion";
 import { colors, fonts } from "../../data/Colors-data";
-import useMediaQuery from "../../hooks/useMediaQuery";
 import GlobeMap, { Pin } from "../common/GlobeMap";
-import WorldMap, { CityLight } from "../common/WorldMap";
-import { inReadingOrder, t } from "../../i18n";
+import { CityLight } from "../common/WorldMap";
+import { t } from "../../i18n";
 
 // Newest first
 const experiences = [
@@ -43,29 +41,11 @@ const experiences = [
   },
 ];
 
-// One continent per job. `core` is the dark, guaranteed-land area the text is printed on.
-const continent = (x, y) => ({
-  at: [x, y],
-  radius: [190, 190],
-  core: [120, 118],
-  cities: [{ x, y: y - 128 }],
-});
 // Green land under daylight-blue skies, to tell it apart from the Technologies world
 const tones = { low: [12, 52, 60], rise: [20, 36, 30] };
 
-const WIDE = {
-  width: 1180,
-  height: 560,
-  ground: 64,
-  routes: true,
-  tones,
-  regions: [continent(208, 240), continent(590, 315), continent(972, 240)],
-};
-const WIDE_MAP = inReadingOrder(WIDE);
-const NARROW_QUERY = "(max-width: 991px)";
-
-// On a phone each job is a side of a globe
-const GLOBE_SIDES = experiences.map((job) => ({
+// Every job is a side of the globe. `core` is the dark, guaranteed-land area the text is printed on.
+const SIDES = experiences.map((job) => ({
   id: job.role,
   name: job.role,
   job,
@@ -74,27 +54,12 @@ const GLOBE_SIDES = experiences.map((job) => ({
   cities: [{ x: 0, y: -128 }],
 }));
 
-const JobList = styled.ol`
-  margin: 0;
-  padding: 0;
-  list-style: none;
-`;
-
 /* Sizes are in em and the font in cqw, so the text keeps fitting its continent */
-const Job = styled(motion.li)`
-  position: absolute;
-  width: ${({ $width }) => $width}%;
-  margin-left: ${({ $width }) => $width / -2}%;
-  font-size: 1.3cqw;
-  text-align: center;
-  text-shadow: 0 1px 6px rgba(1, 12, 20, 0.9);
-`;
-
 const GlobeJob = styled.div`
   position: absolute;
   width: 70cqw;
   margin-left: -35cqw;
-  font-size: 4.05cqw;
+  font-size: min(4.05cqw, 1.3rem);
   text-align: center;
   text-shadow: 0 1px 6px rgba(1, 12, 20, 0.9);
 `;
@@ -150,10 +115,10 @@ const JobText = ({ job }) => (
   </>
 );
 
-function JobGlobe() {
+export default function Experience() {
   return (
     <GlobeMap
-      sides={GLOBE_SIDES}
+      sides={SIDES}
       palette="sky"
       ground={62}
       tones={tones}
@@ -173,35 +138,4 @@ function JobGlobe() {
       )}
     </GlobeMap>
   );
-}
-
-function JobMap() {
-  return (
-    <WorldMap map={WIDE_MAP} regions={WIDE_MAP.regions}>
-      <JobList>
-        {experiences.map((job, i) => {
-          const { cities, core } = WIDE_MAP.regions[i];
-          return (
-            <Job
-              key={`${job.company}-${job.role}`}
-              $width={((core[0] * 2 + 14) / WIDE_MAP.width) * 100}
-              style={{
-                left: `${(cities[0].x / WIDE_MAP.width) * 100}%`,
-                top: `${(cities[0].y / WIDE_MAP.height) * 100}%`,
-              }}
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              transition={{ duration: 0.6, delay: 1.1 + i * 0.25 }}
-            >
-              <JobText job={job} />
-            </Job>
-          );
-        })}
-      </JobList>
-    </WorldMap>
-  );
-}
-
-export default function Experience() {
-  return useMediaQuery(NARROW_QUERY) ? <JobGlobe /> : <JobMap />;
 }
