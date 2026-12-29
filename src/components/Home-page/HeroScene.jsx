@@ -8,6 +8,7 @@ import {
 } from "framer-motion";
 import { useJourney } from "./Journey";
 import PlanetSurface from "../common/PlanetSurface";
+import { canSkip, isShown, onQuality, pixelRatio } from "../common/quality";
 import { CANVAS_SCALE, createPlanetRenderer } from "../common/planetRenderer";
 
 const DAY = 150; // seconds per turn
@@ -88,13 +89,14 @@ export default function HeroScene({ stageRef, started }) {
     const draw = () => renderer.draw(turn, [pointerX.get(), -pointerY.get()]);
     const step = (now) => {
       frame = requestAnimationFrame(step);
+      if (canSkip(now, last)) return;
       turn += Math.min(100, last ? now - last : 0) / (DAY * 1000);
       last = now;
       // Nothing to see once the visitor has flown past it
-      if (pass.get() < 0.98) draw();
+      if (pass.get() < 0.98 && isShown(canvas)) draw();
     };
     const fit = () => {
-      const size = Math.min(MAX_PIXELS, Math.round(canvas.clientWidth * Math.min(window.devicePixelRatio, 1.75)));
+      const size = Math.min(MAX_PIXELS, Math.round(canvas.clientWidth * pixelRatio(1.75)));
       if (!size || size === canvas.width) return;
       renderer.resize(size);
       draw();
@@ -102,6 +104,7 @@ export default function HeroScene({ stageRef, started }) {
     fit();
     const resizes = new ResizeObserver(fit);
     resizes.observe(canvas);
+    const stopQuality = onQuality(fit);
     // It rests while it is off screen
     const visibility = new IntersectionObserver(([{ isIntersecting }]) => {
       cancelAnimationFrame(frame);
@@ -115,6 +118,7 @@ export default function HeroScene({ stageRef, started }) {
     return () => {
       cancelAnimationFrame(frame);
       resizes.disconnect();
+      stopQuality();
       visibility.disconnect();
       canvas.removeEventListener("webglcontextlost", giveUp);
       renderer.dispose();

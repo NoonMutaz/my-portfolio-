@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react";
 import { flightTarget, glide } from "./flight";
+import { canSkip, isShown, onQuality, pixelRatio } from "./quality";
 
 /** Distance flown per screen of scrolling. The belt runs from the hero to the galaxy. */
 const SPEED = 6;
@@ -200,7 +201,7 @@ export default function Asteroids() {
       width = window.innerWidth;
       height = window.innerHeight;
       lens = width * 0.5 + height * 0.4;
-      const ratio = Math.min(window.devicePixelRatio || 1, 1.5);
+      const ratio = pixelRatio(1.5);
       canvas.width = Math.round(width * ratio);
       canvas.height = Math.round(height * ratio);
       gl.viewport(0, 0, canvas.width, canvas.height);
@@ -211,6 +212,11 @@ export default function Asteroids() {
     let flown = flightTarget();
 
     const draw = (now) => {
+      const moving = Math.abs(flightTarget() - flown) > 0.002;
+      if (!isShown(canvas) || (!moving && canSkip(now, last))) {
+        frame = requestAnimationFrame(draw);
+        return;
+      }
       const seconds = Math.min(0.05, (now - last) / 1000);
       last = now;
       const target = flightTarget();
@@ -254,9 +260,11 @@ export default function Asteroids() {
     wake();
     window.addEventListener("scroll", wake, { passive: true });
     window.addEventListener("resize", handleResize);
+    const stopQuality = onQuality(handleResize);
     return () => {
       cancelAnimationFrame(frame);
       window.removeEventListener("scroll", wake);
+      stopQuality();
       window.removeEventListener("resize", handleResize);
     };
   }, []);

@@ -15,6 +15,7 @@ import PlanetSurface, { planetPalettes } from "../common/PlanetSurface";
 import { Astronaut } from "../common/SpaceTravellers";
 import Rocket from "../common/Rocket";
 import Satellite from "../common/Satellite";
+import { cover } from "../common/quality";
 import About from "./About";
 import Experience from "./Experience";
 import Certificates from "./Certificates";
@@ -138,6 +139,8 @@ const BackIcon = t(FaArrowLeft, FaArrowRight);
 
 // Size the planet is drawn at in the close-up, before it is scaled to fill the view
 const CLOSEUP = 900;
+// Seconds until the night around an open planet is complete
+const NIGHTFALL = 0.8;
 const FLIGHT = { duration: 0.8, ease: [0.65, 0, 0.2, 1] };
 
 const SkyMap = styled.div`
@@ -345,7 +348,7 @@ const Overlay = styled(motion.div)`
   inset: 0;
   z-index: 2000;
   overflow: hidden;
-  background: rgba(1, 5, 16, 0.97);
+  background: rgb(1, 5, 16);
 `;
 
 const CloseUp = styled(motion.div)`
@@ -563,6 +566,19 @@ function PlanetView({ planet, getBall, onClose }) {
     if (globe) closeUpRef.current.style.marginTop = `${-e.currentTarget.scrollTop}px`;
   };
 
+  // Once it is dark, nothing behind the panel has to be painted
+  useEffect(() => {
+    if (!isPresent) return undefined;
+    let uncover;
+    const timer = setTimeout(() => {
+      uncover = cover();
+    }, NIGHTFALL * 1000 + 100);
+    return () => {
+      clearTimeout(timer);
+      uncover?.();
+    };
+  }, [isPresent]);
+
   // The camera position depends on the window size
   useEffect(() => {
     window.addEventListener("resize", redraw);
@@ -601,10 +617,9 @@ function PlanetView({ planet, getBall, onClose }) {
       aria-modal="true"
       aria-labelledby="planet-title"
       initial={{ backgroundColor: "rgba(1, 5, 16, 0)" }}
-      // Around a globe there is empty space, where the page would show through
-      animate={{ backgroundColor: `rgba(1, 5, 16, ${globe ? 1 : 0.97})` }}
+      animate={{ backgroundColor: "rgba(1, 5, 16, 1)" }}
       exit={{ backgroundColor: "rgba(1, 5, 16, 0)" }}
-      transition={{ duration: 0.8 }}
+      transition={{ duration: NIGHTFALL }}
     >
       <CloseUp
         ref={closeUpRef}

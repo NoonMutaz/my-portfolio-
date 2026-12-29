@@ -1,6 +1,10 @@
+import { isReduced } from "./quality";
+
 // A planet lit in real time with WebGL. Its terrain and clouds are computed once into a map,
 // so every frame after that only needs a few lookups per pixel.
 const MAP_WIDTH = 2048;
+// Computing it is the heaviest moment of the page, so weaker devices get a quarter of the work
+const SMALL_MAP_WIDTH = 1024;
 // The canvas is larger than the globe, to leave room for the glow of the atmosphere
 export const CANVAS_SCALE = 1.3;
 
@@ -149,6 +153,7 @@ function createProgram(gl, fragment) {
 
 /** Returns `{ draw(turn, nudge), resize(size), dispose() }`, or null where WebGL 2 is not available. */
 export function createPlanetRenderer(canvas) {
+  const mapWidth = isReduced() ? SMALL_MAP_WIDTH : MAP_WIDTH;
   const gl = canvas.getContext("webgl2", { alpha: true, antialias: false, powerPreference: "low-power" });
   if (!gl || gl.isContextLost()) return null;
 
@@ -161,7 +166,7 @@ export function createPlanetRenderer(canvas) {
 
     const map = gl.createTexture();
     gl.bindTexture(gl.TEXTURE_2D, map);
-    gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA8, MAP_WIDTH, MAP_WIDTH / 2);
+    gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA8, mapWidth, mapWidth / 2);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
     const target = gl.createFramebuffer();
@@ -169,7 +174,7 @@ export function createPlanetRenderer(canvas) {
     gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, map, 0);
     const mapProgram = createProgram(gl, MAP);
     gl.useProgram(mapProgram);
-    gl.viewport(0, 0, MAP_WIDTH, MAP_WIDTH / 2);
+    gl.viewport(0, 0, mapWidth, mapWidth / 2);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     gl.deleteFramebuffer(target);

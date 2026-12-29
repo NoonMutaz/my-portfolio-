@@ -6,6 +6,7 @@ import Pager from "./Pager";
 import { planetPalettes } from "./PlanetSurface";
 import { createGlobeRenderer, GLOBE_CANVAS } from "./globeRenderer";
 import { paintWorld } from "./worldEngine";
+import { isReduced, pixelRatio } from "./quality";
 
 // The globe is measured in map units, like the flat maps: the frame is 360 wide and the globe nearly fills it.
 const FRAME = 360;
@@ -209,7 +210,7 @@ export default function GlobeMap({ sides, palette, ground, tones, routes, labels
     const state = spin.current;
     const world = document.createElement("canvas");
     const slotOf = (i) => (isArabic ? count - 1 - i : i);
-    const map = { width: Math.round(count * SLOT), height: Math.round(WORLD_HEIGHT), ground, tones, routes, density: window.matchMedia(WIDE).matches ? 2.4 : 1.6 };
+    const map = { width: Math.round(count * SLOT), height: Math.round(WORLD_HEIGHT), ground, tones, routes, density: window.matchMedia(WIDE).matches && !isReduced() ? 2.4 : 1.6 };
     const regions = sides.map(({ radius, core, cities }, i) => {
       const at = [(slotOf(i) + 0.5) * SLOT, WORLD_HEIGHT / 2];
       return { at, radius, core, cities: cities.map(({ x, y }) => ({ x: at[0] + x, y: at[1] + y })) };
@@ -225,7 +226,7 @@ export default function GlobeMap({ sides, palette, ground, tones, routes, labels
         start: (slotOf(0) + 0.5) / count,
       });
       const fit = () => {
-        globe.current?.resize(Math.round(canvas.clientWidth * Math.min(window.devicePixelRatio || 1, 2)));
+        globe.current?.resize(Math.round(canvas.clientWidth * pixelRatio(2)));
         place();
       };
       observer = new ResizeObserver(fit);

@@ -15,7 +15,6 @@ const Button = styled(motion.button)`
   border-radius: 6px;
   border: 1px solid ${colors.borderHover};
   background: rgba(6, 18, 48, 0.9);
-  backdrop-filter: blur(10px);
   color: ${colors.accentLight};
   cursor: pointer;
   display: flex;

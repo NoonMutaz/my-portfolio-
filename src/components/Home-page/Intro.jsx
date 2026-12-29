@@ -3,6 +3,7 @@ import { createPortal } from "react-dom";
 import styled from "styled-components";
 import { colors } from "../../data/Colors-data";
 import { isArabic } from "../../i18n";
+import { cover, isReduced, onQuality, pixelRatio } from "../common/quality";
 
 // Seconds from the start: a galaxy pulls the visitor into its whirl, then the page
 // comes into view while stars write the name on it
@@ -240,7 +241,7 @@ export default function Intro({ titleRef, onReveal, onWritten, onEnd }) {
     const root = document.getElementById("root");
     const html = document.documentElement;
     let { innerWidth: w, innerHeight: h } = window;
-    const stars = createWhirl(w < 600 ? 1500 : 3200);
+    const stars = createWhirl(w < 600 ? 1500 : isReduced() ? 2000 : 3200);
     const sky = Array.from({ length: Math.round((w * h) / 5200) }, () => ({
       x: Math.random(),
       y: Math.random(),
@@ -259,11 +260,13 @@ export default function Intro({ titleRef, onReveal, onWritten, onEnd }) {
     // It ends on the hero, also after reloading further down
     window.scrollTo({ top: 0, behavior: "instant" });
     root.inert = true;
+    const uncover = cover();
     html.style.overflow = "hidden";
 
     const reveal = () => {
       if (revealed) return;
       revealed = true;
+      uncover();
       setClear(true);
       onReveal();
     };
@@ -281,7 +284,7 @@ export default function Intro({ titleRef, onReveal, onWritten, onEnd }) {
 
     const fit = () => {
       ({ innerWidth: w, innerHeight: h } = window);
-      const ratio = Math.min(window.devicePixelRatio, 1.75);
+      const ratio = pixelRatio(1.75);
       canvas.width = Math.round(w * ratio);
       canvas.height = Math.round(h * ratio);
       ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
@@ -319,12 +322,15 @@ export default function Intro({ titleRef, onReveal, onWritten, onEnd }) {
     // Never keeps anyone waiting, even if the animation cannot run
     const safety = setTimeout(finish, 9000);
     window.addEventListener("resize", fit);
+    const stopQuality = onQuality(fit);
 
     return () => {
       cancelAnimationFrame(frame);
       clearTimeout(safety);
       clearTimeout(endTimer);
       window.removeEventListener("resize", fit);
+      stopQuality();
+      uncover();
       root.inert = false;
       html.style.overflow = "";
     };

@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react";
 import { flightTarget, glide } from "./flight";
+import { canSkip, isShown, onQuality, pixelRatio } from "./quality";
 
 export default function UltimateCyberSpaceBackground() {
   const canvasRef = useRef(null);
@@ -8,8 +9,13 @@ export default function UltimateCyberSpaceBackground() {
     const canvas = canvasRef.current;
     if (!canvas) return;
 
-    const ctx = canvas.getContext("2d");
+    const ctx = canvas.getContext("2d", { alpha: false });
     if (!ctx) return;
+
+    // السديم ناعم، فيُرسم مصغّرًا ثم يُكبَّر: نفس الشكل بجزء بسيط من التكلفة
+    const CLOUD_SCALE = 1 / 6;
+    const clouds = document.createElement("canvas");
+    const cloudCtx = clouds.getContext("2d", { alpha: false });
 
     let animationId;
     let stars = [];
@@ -80,10 +86,13 @@ export default function UltimateCyberSpaceBackground() {
       width = window.innerWidth;
       height = window.innerHeight;
       // دقة شاشات Retina (بحد أقصى 2 حفاظًا على الأداء)
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const dpr = pixelRatio(2);
       canvas.width = Math.round(width * dpr);
       canvas.height = Math.round(height * dpr);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      clouds.width = Math.ceil(width * CLOUD_SCALE);
+      clouds.height = Math.ceil(height * CLOUD_SCALE);
+      cloudCtx.setTransform(clouds.width / width, 0, 0, clouds.height / height, 0, 0);
 
       const centerX = width * 0.5;
       const centerY = height * 0.5;
@@ -202,37 +211,48 @@ export default function UltimateCyberSpaceBackground() {
       ctx.restore();
     };
 
+    let drawn = 0;
     const draw = () => {
+      if (!prefersReducedMotion) {
+        animationId = requestAnimationFrame(draw);
+        // لا نرسم ما لا يُرى، ونكتفي بنصف الإطارات على الأجهزة الأضعف عندما لا يكون هناك طيران
+        const started = performance.now();
+        const flying = Math.abs(flightTarget() - camera) > 0.002;
+        if (!isShown(canvas) || (!flying && canSkip(started, drawn))) return;
+        drawn = started;
+      }
+
       // تفاعل الكاميرا المريح مع حركة الماوس
       mouse.x += (mouse.targetX - mouse.x) * 0.03;
       mouse.y += (mouse.targetY - mouse.y) * 0.03;
 
       // خلفية الفضاء السوداء المطلقة
-      ctx.fillStyle = "#000000";
-      ctx.fillRect(0, 0, width, height);
+      cloudCtx.globalCompositeOperation = "source-over";
+      cloudCtx.fillStyle = "#000000";
+      cloudCtx.fillRect(0, 0, width, height);
 
       const time = Date.now();
       const centerX = width * 0.5;
       const centerY = height * 0.5;
 
       // --- أولاً: رسم سحب السديم الغازية خلف النجوم ---
-      ctx.globalCompositeOperation = "screen";
+      cloudCtx.globalCompositeOperation = "screen";
       nebulae.forEach((n) => {
         n.angle += n.orbitSpeed;
         const curX = centerX + Math.cos(n.angle) * n.distance + (mouse.x * 12);
         const curY = centerY + Math.sin(n.angle) * n.distance + (mouse.y * 12);
 
-        const grad = ctx.createRadialGradient(curX, curY, 0, curX, curY, n.radius);
+        const grad = cloudCtx.createRadialGradient(curX, curY, 0, curX, curY, n.radius);
         grad.addColorStop(0, `${n.color}, ${n.maxOpacity})`);
         grad.addColorStop(0.5, `${n.color}, ${n.maxOpacity * 0.3})`);
         grad.addColorStop(1, "rgba(0,0,0,0)");
         
-        ctx.fillStyle = grad;
-        ctx.beginPath();
-        ctx.arc(curX, curY, n.radius, 0, Math.PI * 2);
-        ctx.fill();
+        cloudCtx.fillStyle = grad;
+        cloudCtx.beginPath();
+        cloudCtx.arc(curX, curY, n.radius, 0, Math.PI * 2);
+        cloudCtx.fill();
       });
-      ctx.globalCompositeOperation = "source-over";
+      ctx.drawImage(clouds, 0, 0, width, height);
 
       // --- ثانياً: نظام الشهب (الخطوط المارة الخاطفة) ---
       if (Math.random() < 0.0013 && shootingStars.length < 1) {
@@ -328,9 +348,6 @@ export default function UltimateCyberSpaceBackground() {
 
       // --- رابعاً: أفق الكوكب ---
       drawHorizon();
-
-      // مع تقليل الحركة نرسم إطارًا ثابتًا فقط
-      if (!prefersReducedMotion) animationId = requestAnimationFrame(draw);
     };
 
     const handleMouseMove = (e) => {
@@ -354,11 +371,13 @@ export default function UltimateCyberSpaceBackground() {
     };
 
     window.addEventListener("resize", handleResize);
+    const stopQuality = onQuality(handleResize);
     if (prefersReducedMotion) window.addEventListener("scroll", draw, { passive: true });
     window.addEventListener("mousemove", handleMouseMove);
     window.addEventListener("touchmove", handleTouchMove, { passive: true });
 
     return () => {
+      stopQuality();
       window.removeEventListener("resize", handleResize);
       window.removeEventListener("scroll", draw);
       window.removeEventListener("mousemove", handleMouseMove);

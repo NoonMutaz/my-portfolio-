@@ -8,7 +8,6 @@ const FooterBar = styled.footer`
   padding: 2rem 0;
   border-top: 1px solid ${colors.border};
   background: rgba(2, 8, 24, 0.8);
-  backdrop-filter: blur(10px);
 `;
 
 const Inner = styled.div`

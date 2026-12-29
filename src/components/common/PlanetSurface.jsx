@@ -1,6 +1,7 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import styled from "styled-components";
 import { useReducedMotion } from "framer-motion";
+import { isShown } from "./quality";
 import { createSpinner, drawStill, requestTexture } from "./planetTexture";
 
 export const planetPalettes = {
@@ -91,7 +92,7 @@ export default function PlanetSurface({ palette = "sky", seed = 11, day = 44, sp
     let drawn = 0;
     const step = (now) => {
       frame = requestAnimationFrame(step);
-      if (now - drawn < FRAME_MS - 4) return;
+      if (now - drawn < FRAME_MS - 4 || !isShown(canvasRef.current)) return;
       drawn = now;
       drawRef.current?.(advance(turnOf(key), now, day));
     };

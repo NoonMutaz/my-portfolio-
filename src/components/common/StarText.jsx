@@ -2,6 +2,7 @@ import { useEffect, useRef } from "react";
 import PropTypes from "prop-types";
 import styled from "styled-components";
 import { useReducedMotion } from "framer-motion";
+import { isShown } from "./quality";
 
 const FRAME_MS = 1000 / 24;
 const TINTS = ["255, 255, 255", "224, 242, 254", "165, 216, 255", "255, 232, 190"];
@@ -140,7 +141,7 @@ export default function StarText({ children, className, gap = 2, size = 0.6, gli
 
     const step = (now) => {
       frame = requestAnimationFrame(step);
-      if (now - drawn < FRAME_MS - 4) return;
+      if (now - drawn < FRAME_MS - 4 || !isShown(canvas)) return;
       drawn = now;
       draw(now);
     };

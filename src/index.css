@@ -6,6 +6,11 @@
   box-sizing: border-box;
 }
 
+/* Something opaque fills the window */
+html[data-covered] #root {
+  opacity: 0;
+}
+
 html {
   scroll-behavior: smooth;
   scroll-padding-top: 88px;

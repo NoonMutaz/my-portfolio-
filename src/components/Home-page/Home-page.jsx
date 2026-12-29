@@ -115,6 +115,8 @@ function GalaxySection() {
 function HomePage() {
   const [trail, setTrail] = useState(false);
   useEffect(() => {
+    // It follows a mouse, so touch screens do without it
+    if (!window.matchMedia("(hover: hover)").matches) return undefined;
     const timer = setTimeout(() => setTrail(true), TRAIL_AFTER_MS);
     return () => clearTimeout(timer);
   }, []);

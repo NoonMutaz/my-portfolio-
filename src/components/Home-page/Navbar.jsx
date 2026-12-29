@@ -8,6 +8,13 @@ import { t } from "../../i18n";
 const GlassNavbar = styled(Navbar)`
   background: rgba(2, 8, 24, 0.72);
   backdrop-filter: blur(16px);
+
+  /* Blurring a moving sky is hard work for a weaker device */
+  html:not([data-quality="0"]) & {
+    background: rgba(2, 8, 24, 0.93);
+    backdrop-filter: none;
+  }
+
   border-bottom: 1px solid ${colors.border};
   padding: 0.9rem 1rem;
 `;

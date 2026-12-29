@@ -62,6 +62,11 @@ const TakeOff = styled(motion.button)`
 /* Everything here grows and drifts apart as the visitor flies past it */
 const Passing = styled(motion.div)`
   width: 100%;
+
+  /* Flying past stretches one picture of the hero, instead of drawing its text and shadows again at every size */
+  html:not([data-quality="0"]) & {
+    will-change: transform;
+  }
 `;
 
 const Grid = styled.div`
