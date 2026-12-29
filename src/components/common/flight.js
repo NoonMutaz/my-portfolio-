@@ -5,4 +5,4 @@
 export const flightTarget = () => Math.max(0, window.scrollY) / window.innerHeight;
 
 /** Eases towards the target at the same pace on any refresh rate, so the flight glides to a stop. */
-export const glide = (from, to, seconds) => from + (to - from) * (1 - Math.exp(-4.4 * seconds));
+export const glide = (from, to, seconds) => from + (to - from) * (1 - Math.exp(-7.5 * seconds));

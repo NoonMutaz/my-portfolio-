@@ -9,7 +9,7 @@ const COAST = 0.36;
 // Corner radius of the land under a block of text, which rises gently towards its middle
 const CORE_ROUNDING = 70;
 // Time spent painting per frame, so the landing animation stays smooth
-const FRAME_BUDGET_MS = 5;
+const FRAME_BUDGET_MS = 8;
 // Land colour at sea level, and how much higher ground adds to it
 const NIGHT = { low: [26, 38, 78], rise: [26, 24, 30] };
 

@@ -1,7 +1,7 @@
 //import DustyBazaar from '../assets/DustyBazaar.png';
 // import happyResturant from '../assets/happyResturant.png';
-import VillaVista from '../assets/VillaVista.png';
-import qaFlow from '../assets/qaFlow.png';
+import VillaVista from '../assets/VillaVista.webp';
+import qaFlow from '../assets/qaFlow.webp';
 import flutter from '../assets/flutter.mp4';
 import devopsPipeline from '../assets/devopsPipeline.svg';
 import { t } from '../i18n';

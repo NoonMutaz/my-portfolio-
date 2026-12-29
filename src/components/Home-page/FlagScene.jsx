@@ -7,7 +7,7 @@ import { fonts } from "../../data/Colors-data";
 const UNIT = 0.0046;
 const POLE_X = 0.6058;
 const GROUND_Y = 0.03;
-const UNFURL = { delay: 0.95, duration: 0.75, ease: [0.16, 0.84, 0.3, 1] };
+const UNFURL = { delay: 0.66, duration: 0.6, ease: [0.16, 0.84, 0.3, 1] };
 
 /** Camera position and flag placement, in px, for the current window size. */
 export function flagLayout() {
@@ -124,7 +124,7 @@ export default function FlagScene({ layout, title, subtitle, children }) {
         initial={{ opacity: 0, scaleY: pole.startHeight / pole.height }}
         animate={{ opacity: 1, scaleY: 1 }}
         exit={{ opacity: 0, transition: leave }}
-        transition={{ ...UNFURL, delay: 0.85, duration: 0.5, opacity: { delay: 0.85, duration: 0.15 } }}
+        transition={{ ...UNFURL, delay: 0.6, duration: 0.4, opacity: { delay: 0.6, duration: 0.15 } }}
       />
       {!wide && (
         <Crossbar
@@ -133,7 +133,7 @@ export default function FlagScene({ layout, title, subtitle, children }) {
           initial={{ opacity: 0, scaleX: 0 }}
           animate={{ opacity: 1, scaleX: 1 }}
           exit={{ opacity: 0, transition: leave }}
-          transition={{ ...UNFURL, duration: 0.4 }}
+          transition={{ ...UNFURL, duration: 0.35 }}
         />
       )}
       <Cloth

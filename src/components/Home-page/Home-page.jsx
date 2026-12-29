@@ -1,3 +1,4 @@
+import { lazy, Suspense, useEffect, useState } from "react";
 import styled from "styled-components";
 import { Container } from "react-bootstrap";
 import { motion, useTransform } from "framer-motion";
@@ -7,10 +8,12 @@ import Galaxy from "./Galaxy";
 import Journey, { useJourney } from "./Journey";
 import Footer from "../common/Footer";
 import BackToTop from "../common/BackToTop";
-import GhostCursor from '../common/GhostCursor'
-
 import { colors, fonts } from "../../data/Colors-data";
 import { t } from "../../i18n";
+
+// The cursor trail brings a whole 3D library along, so it is fetched once the opening shot is over
+const GhostCursor = lazy(() => import("../common/GhostCursor"));
+const TRAIL_AFTER_MS = 5000;
 
 const PageShell = styled.div`
   position: relative;
@@ -110,10 +113,16 @@ function GalaxySection() {
 }
 
 function HomePage() {
+  const [trail, setTrail] = useState(false);
+  useEffect(() => {
+    const timer = setTimeout(() => setTrail(true), TRAIL_AFTER_MS);
+    return () => clearTimeout(timer);
+  }, []);
+
   return (
     <PageShell>
 <PageShell>
-  <GhostCursor
+  {trail && <Suspense fallback={null}><GhostCursor
     color="#3B82F6"
     brightness={2}
     edgeIntensity={0}
@@ -133,7 +142,7 @@ function HomePage() {
       pointerEvents: "none",
       zIndex: -1,
     }}
-  />
+  /></Suspense>}
 
   <Navbar />
   <BackToTop />

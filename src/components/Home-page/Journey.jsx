@@ -84,7 +84,7 @@ export default function Journey({ children }) {
     };
   }, [flying, flown, scrollY]);
 
-  const smooth = useSpring(flown, { stiffness: 80, damping: 20, mass: 0.6 });
+  const smooth = useSpring(flown, { stiffness: 120, damping: 20, mass: 0.6 });
   const pass = useTransform(smooth, share(0, PASSED));
   const arrival = useTransform(smooth, share(SIGHTED, REACHED));
   const flyToGalaxy = useCallback(() => {

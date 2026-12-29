@@ -138,7 +138,7 @@ const BackIcon = t(FaArrowLeft, FaArrowRight);
 
 // Size the planet is drawn at in the close-up, before it is scaled to fill the view
 const CLOSEUP = 900;
-const FLIGHT = { duration: 1.15, ease: [0.65, 0, 0.2, 1] };
+const FLIGHT = { duration: 0.8, ease: [0.65, 0, 0.2, 1] };
 
 const SkyMap = styled.div`
   position: relative;
@@ -502,7 +502,7 @@ const RISING = {
     y: 0,
     scale: 1,
     rotateX: 0,
-    transition: { delay: 0.65, duration: 0.8, ease: [0.16, 0.84, 0.3, 1] },
+    transition: { delay: 0.4, duration: 0.6, ease: [0.16, 0.84, 0.3, 1] },
   },
   gone: { opacity: 0, scale: 0.94, transition: { duration: 0.25 } },
 };
@@ -513,11 +513,11 @@ const UNFOLDING = {
     scaleX: 1,
     scaleY: 1,
     transition: {
-      delay: 0.95,
-      duration: 0.5,
+      delay: 0.66,
+      duration: 0.4,
       ease: [0.16, 0.84, 0.3, 1],
-      opacity: { delay: 0.95, duration: 0.12 },
-      scaleY: { delay: 1.2, duration: 0.6, ease: [0.16, 0.84, 0.3, 1] },
+      opacity: { delay: 0.66, duration: 0.12 },
+      scaleY: { delay: 0.82, duration: 0.5, ease: [0.16, 0.84, 0.3, 1] },
     },
   },
   gone: { opacity: 0, scaleX: 0.16, scaleY: 0.05, transition: { duration: 0.3 } },
@@ -612,7 +612,7 @@ function PlanetView({ planet, getBall, onClose }) {
         $leaving={!isPresent}
         initial={onMap(getBall())}
         animate={flag ? atFlag(flag) : planet.craft ? atHatch(planet.craft) : globe ?? inOrbit()}
-        exit={{ ...onMap(getBall()), transition: { ...FLIGHT, duration: 0.85 } }}
+        exit={{ ...onMap(getBall()), transition: { ...FLIGHT, duration: 0.65 } }}
         transition={FLIGHT}
       >
         {planet.craft ? (
@@ -636,7 +636,7 @@ function PlanetView({ planet, getBall, onClose }) {
           </FlagScene>
           <Corner
             initial={{ opacity: 0 }}
-            animate={{ opacity: 1, transition: { delay: 0.65 } }}
+            animate={{ opacity: 1, transition: { delay: 0.45 } }}
             exit={{ opacity: 0, transition: { duration: 0.25 } }}
           >
             {backButton}
@@ -648,7 +648,7 @@ function PlanetView({ planet, getBall, onClose }) {
             <Dusk
               $deep={Boolean(planet.craft)}
               initial={{ opacity: 0 }}
-              animate={{ opacity: 1, transition: { delay: planet.craft ? 1 : 0.5, duration: 0.8 } }}
+              animate={{ opacity: 1, transition: { delay: planet.craft ? 0.7 : 0.35, duration: 0.6 } }}
               exit={{ opacity: 0, transition: { duration: 0.3 } }}
             />
           )}

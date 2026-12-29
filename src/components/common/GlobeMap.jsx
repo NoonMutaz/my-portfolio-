@@ -18,7 +18,7 @@ const WORLD_HEIGHT = Math.PI * RADIUS;
 // Arabic reads the other way, so the next continent comes from the left
 const FORWARD = isArabic ? -1 : 1;
 // The planet flies in and the panel settles before the globe takes over from it
-const ENTRANCE_MS = 1300;
+const ENTRANCE_MS = 850;
 
 // Room for a bigger globe with the buttons on either side of it
 const WIDE = "(min-width: 900px)";
@@ -185,7 +185,7 @@ export default function GlobeMap({ sides, palette, ground, tones, routes, labels
       const seconds = Math.min(0.05, (now - state.last) / 1000);
       state.last = now;
       const left = state.target - state.at;
-      if (!state.held) state.at = Math.abs(left) < 0.0008 ? state.target : state.at + left * (1 - Math.exp(-5.2 * seconds));
+      if (!state.held) state.at = Math.abs(left) < 0.0008 ? state.target : state.at + left * (1 - Math.exp(-7 * seconds));
       place();
       state.frame = state.held || state.at !== state.target ? requestAnimationFrame(step) : 0;
     };
